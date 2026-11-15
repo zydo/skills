@@ -42,10 +42,13 @@ session: other sessions keep theirs.
 `on --anchor-at HH:MM` backdates the pace's last-nudge stamp so the first
 delivery fires exactly at the anchor minute and later deliveries keep the
 every-N cadence measured from it ("first nudge at 7:30, then every 305
-minutes" fires at 7:30, 12:35, ...). Any `enable`/`on` — anchored or not —
-clears a pending one-time nudge, so re-run `once --at` afterwards if one was
-booked. If the anchor time has already passed, the pace is simply due at the
-next tick and continues from there.
+minutes" fires at 7:30, 12:35, ...). The anchor delivery *is* the booked
+first nudge, so do not also run `once --at HH:MM`: `once` replaces the whole
+opt-in with a one-shot (it drops `every`/`last`), and an entry holding
+`once_at` fires only once and is then removed. Conversely, any `enable`/`on`
+clears a pending one-time nudge, so when a one-shot is what is wanted, run
+`on` first and `once --at` last. If the anchor time has already passed, the
+pace is simply due at the next tick and continues from there.
 
 `once --at HH:MM` schedules the next local occurrence at `HH:MM:00`, or tomorrow if today's time has passed. The scheduler ticks on whole minutes so requests without explicit seconds do not drift to a later second. It delivers once and removes the entry. `off` also cancels a scheduled one-time nudge.
 
