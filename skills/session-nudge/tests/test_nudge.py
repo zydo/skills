@@ -62,6 +62,15 @@ class FindTargetTests(unittest.TestCase):
 
 
 class OneTimeNudgeTests(unittest.TestCase):
+    def test_anchor_last_fires_first_at_the_anchor_minute(self):
+        anchor = time.mktime((2026, 11, 15, 7, 30, 0, -1, -1, -1))
+        last = int(nudge.anchor_last(anchor, 305))
+        self.assertEqual(last + 305 * 60, anchor)
+        # The fire tick delivers when now - last >= every*60 - 30: due at the
+        # anchor minute, not one tick before it.
+        self.assertGreaterEqual(anchor - last, 305 * 60 - 30)
+        self.assertLess((anchor - 60) - last, 305 * 60 - 30)
+
     def test_local_time_rolls_to_tomorrow_when_it_has_passed(self):
         passed = time.mktime((2026, 10, 11, 2, 2, 0, -1, -1, -1))
         local = time.localtime(nudge.next_local_time("02:01", passed))

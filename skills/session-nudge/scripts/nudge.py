@@ -8,7 +8,7 @@ own interval has elapsed. Sessions are off by default; `enable` (alias `on`)
 opts the current one in by its TUI PID, so an opt-in ends with its process and
 never sticks to a terminal that a later session reuses.
 
-usage: nudge.py [status|enable|on|disable|off] [--every MINUTES] [--pid N]
+usage: nudge.py [status|enable|on|disable|off] [--every MINUTES] [--anchor-at HH:MM] [--pid N]
        nudge.py once --at HH:MM [--pid N]
        nudge.py install [--interval DEFAULT_MINUTES] [--elevated] | uninstall
        nudge.py test [--channel tmux|wezterm|iterm2|console] [--pid N]
@@ -329,6 +329,16 @@ def next_local_time(at: str, now: float | None = None) -> int:
         candidate = time.mktime((tomorrow.year, tomorrow.month, tomorrow.day,
                                  hour, minute, 0, -1, -1, -1))
     return int(candidate)
+
+
+def anchor_last(anchor_epoch: int, every_minutes: int) -> str:
+    """Backdated last-nudge stamp so the next fire lands on the anchor.
+
+    The fire tick nudges when now - last >= every minutes, so stamping
+    `last = anchor - interval` makes the first delivery fire at the anchor
+    minute and later deliveries keep the every-N cadence measured from it.
+    """
+    return str(int(anchor_epoch) - int(every_minutes) * 60)
 
 
 def schedule_once(pid: int, tty: str, at: int) -> None:
@@ -1391,6 +1401,16 @@ def main() -> None:
     if pace is not None and not (pace.isdigit() and int(pace) >= 1):
         sys.exit("--every needs a whole number of minutes, at least 1")
 
+    anchor_at = opt("--anchor-at")
+    anchor_epoch = None
+    if anchor_at is not None:
+        if action != "enable":
+            sys.exit("--anchor-at works with on/enable")
+        try:
+            anchor_epoch = next_local_time(anchor_at)
+        except ValueError as error:
+            sys.exit(str(error))
+
     explicit_pid = pid is not None
     found = find_target(pid)
     if not found:
@@ -1413,7 +1433,10 @@ def main() -> None:
                 f = entries.get(pid, {})
                 f.pop("once_at", None)
                 f["every"] = pace or f.get("every") or str(config()["interval_minutes"])
-                f.setdefault("last", str(int(time.time())))  # first nudge one interval from now
+                if anchor_epoch is not None:
+                    f["last"] = anchor_last(anchor_epoch, int(f["every"]))
+                else:
+                    f.setdefault("last", str(int(time.time())))  # first nudge one interval from now
                 f["tty"] = tty
                 session = (os.environ.get("CLAUDE_CODE_SESSION_ID") or "")[:8]
                 if session:

@@ -26,6 +26,7 @@ python3 <this skill's directory>/scripts/nudge.py <action> [options]
 | `off`, `disable`, "stop nudging this session" | `off` |
 | nothing, `status`, "is the nudge on?" | `status` |
 | a pace: "nudge every 20 minutes", "每半小时", "hourly", "every 1.5h" | `on --every N` |
+| first nudge at a future time, then on the cadence from it ("resume at 7:30am and nudge every 305 minutes"; 7:30 is the "0th" nudge) | `on --every N --anchor-at 07:30` |
 | "nudge once at 2:01 AM local time" | `once --at 02:01` |
 | a different terminal (e.g. a Codex or Grok Build window) | add `--pid N` |
 | "test the nudge", or first use on a machine | `test` |
@@ -37,6 +38,14 @@ Convert it to whole minutes yourself: "half an hour" -> 30, "every 2 hours"
 -> 120, "1.5h" -> 90; anything under one minute becomes 1. With no pace,
 `on` keeps the session's existing pace, else the default (61). The pace is per
 session: other sessions keep theirs.
+
+`on --anchor-at HH:MM` backdates the pace's last-nudge stamp so the first
+delivery fires exactly at the anchor minute and later deliveries keep the
+every-N cadence measured from it ("first nudge at 7:30, then every 305
+minutes" fires at 7:30, 12:35, ...). Any `enable`/`on` — anchored or not —
+clears a pending one-time nudge, so re-run `once --at` afterwards if one was
+booked. If the anchor time has already passed, the pace is simply due at the
+next tick and continues from there.
 
 `once --at HH:MM` schedules the next local occurrence at `HH:MM:00`, or tomorrow if today's time has passed. The scheduler ticks on whole minutes so requests without explicit seconds do not drift to a later second. It delivers once and removes the entry. `off` also cancels a scheduled one-time nudge.
 
