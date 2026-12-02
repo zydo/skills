@@ -14,11 +14,9 @@ usage: nudge.py [status|enable|on|disable|off] [--every MINUTES] [--anchor-at HH
        nudge.py test [--channel tmux|wezterm|iterm2|console] [--pid N]
        nudge.py fire                      (what the scheduler runs each minute)
 
-status, enable, install and test first make sure the scheduler job exists
-and points at this script, creating it from templates/ if not (disable never
-installs anything). Until a
-`test` has passed on this machine, those commands also print first-run setup
-questions ("ASK-USER [...]") for the agent to put to the user.
+Enable, once, install and test ensure the scheduler job exists and points
+at this script. Status only reports state. Setup or delivery failures may
+print prerequisite questions ("ASK-USER [...]").
 """
 
 from __future__ import annotations
@@ -1393,9 +1391,10 @@ def main() -> None:
             sys.exit(str(error))
     if action not in ("status", "enable", "disable", "once"):
         sys.exit(__doc__.strip())
-    # Turning a nudge off must not install a background job or start setup.
-    if action != "disable":
+    if action in ("enable", "once"):
         ensure_installed()
+    if action == "status" and not installed():
+        print("The scheduler job is missing or out of date.")
 
     pace = opt("--every")
     if pace is not None and not (pace.isdigit() and int(pace) >= 1):

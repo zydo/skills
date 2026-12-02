@@ -12,6 +12,24 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import nudge
 
 
+class StatusTests(unittest.TestCase):
+    def test_status_reports_missing_scheduler_without_installing_it(self):
+        output = io.StringIO()
+        with (
+            patch.object(sys, "argv", ["nudge.py", "status"]),
+            patch.object(nudge, "installed", return_value=False),
+            patch.object(nudge, "install") as install,
+            patch.object(nudge, "find_target", return_value=(10, "/dev/ttys010")),
+            patch.object(nudge, "listed", return_value={}),
+            patch.object(nudge, "proc", return_value={"command": "codex"}),
+            redirect_stdout(output),
+        ):
+            nudge.main()
+        install.assert_not_called()
+        self.assertIn("scheduler job is missing", output.getvalue())
+        self.assertIn("disabled", output.getvalue())
+
+
 class FindTargetTests(unittest.TestCase):
     def test_api_worker_finds_the_unique_tui_in_the_project(self):
         shell = {"ppid": 1, "tty": None, "command": "bash -lc codex"}
