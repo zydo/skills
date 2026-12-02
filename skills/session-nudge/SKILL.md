@@ -6,7 +6,7 @@ description: Enable, disable, schedule, or check terminal keepalive nudges for C
 # Session nudge
 
 Run `python3 <skill-directory>/scripts/nudge.py <action> [options]` with Python
-3.9 or later. The helper manages scheduler jobs and state.
+3.11 or later. The helper manages scheduler jobs and state.
 
 | Request | Action |
 |---|---|
