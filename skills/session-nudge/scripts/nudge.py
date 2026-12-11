@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Keepalive nudges for coding-agent terminals (Claude Code, Codex CLI, Grok Build).
+"""Keepalive nudges for coding-agent terminals (Claude Code, Codex CLI, Grok Build, Antigravity CLI).
 
 A background job from the OS scheduler (launchd on macOS, a systemd user timer
 or cron on Linux, Task Scheduler on Windows) runs `nudge.py fire` every minute;
@@ -71,10 +71,11 @@ DEFAULT_MESSAGE = (
 )
 TEST_MARKER = "session-nudge-test-target"
 AGENT_RE = re.compile(
-    r"(^|[\s/\\\"])(claude|codex|grok)(-tui)?(\.exe)?(\"|\s|$)|@anthropic-ai[/\\]claude-code|"
+    r"(^|[\s/\\\"])(claude|codex|grok|agy)(-tui)?(\.exe)?(\"|\s|$)|@anthropic-ai[/\\]claude-code|"
     + TEST_MARKER,
     re.I,
 )
+AGENT_WORD = re.compile(r"\b(claude|codex|grok|agy)\b", re.I)
 
 
 def run(cmd: list[str], **kw) -> subprocess.CompletedProcess:
@@ -222,7 +223,7 @@ def find_target(explicit: int | None) -> tuple[int, str] | None:
         if p:
             return me, p["tty"]
 
-    # Otherwise the nearest agent ancestor with a terminal (Codex, or Claude
+    # Otherwise the nearest agent ancestor with a terminal (Codex, Grok, agy, or Claude
     # Code without CLAUDE_PID).
     pid, seen = os.getppid(), set()
     while pid > 1 and pid not in seen:
@@ -592,7 +593,7 @@ def deliver_screen(targets: dict[str, int], message: str) -> set[str]:
             parts = proc_line.strip().split(None, 3)
             if len(parts) < 4 or parts[2].removeprefix("/dev/") not in window_ttys:
                 continue
-            if not re.search(r"\b(claude|codex|grok)\b", parts[3]):
+            if not AGENT_WORD.search(parts[3]):
                 continue
             try:
                 viewers.append((parts[2].removeprefix("/dev/"), process_cwd(int(parts[0])), int(parts[0])))
@@ -800,7 +801,7 @@ def fire_locked() -> None:
             group = (every(due_fields[pid]), "once_at" in due_fields[pid])
             groups.setdefault(group, {})[key] = pid
         else:
-            log(f"pid {pid}: gone or not a claude/codex/grok terminal -- skipped")
+            log(f"pid {pid}: gone or not a claude/codex/grok/agy terminal -- skipped")
     stamp = datetime.now().astimezone()
     for (minutes, one_time), targets in groups.items():
         message = cfg["message"].format(
@@ -1336,7 +1337,7 @@ def e2e_test(channel: str | None, pid: int | None) -> bool:
     if pid:
         p = is_agent_tui(pid)
         if not p:
-            print(f"pid {pid} is not a claude/codex/grok process in a terminal.")
+            print(f"pid {pid} is not a claude, codex, grok or agy process in a terminal.")
             return False
         sent_re = rf"{re.escape(p['tty'])}\)?: sent|pid {pid}: sent"
         result = None

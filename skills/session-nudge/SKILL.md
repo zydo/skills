@@ -1,6 +1,6 @@
 ---
 name: session-nudge
-description: Enable, disable, schedule, or check terminal keepalive nudges for Claude Code, Codex CLI, or Grok Build. Use for periodic nudges, one-time local reminders, or installing and testing their background scheduler.
+description: Enable, disable, schedule, or check terminal keepalive nudges for Claude Code, Codex CLI, Grok Build, or Antigravity CLI (agy). Use for periodic nudges, one-time local reminders, or installing and testing their background scheduler.
 ---
 
 # Session nudge

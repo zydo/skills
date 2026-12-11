@@ -233,5 +233,16 @@ class FailedDeliveryKeepsScheduleTests(unittest.TestCase):
                 self.assertEqual(calls["n"], 2)
 
 
+
+class AgentRecognitionTests(unittest.TestCase):
+    def test_agy_is_an_agent_and_not_a_substring(self):
+        self.assertIsNotNone(nudge.AGENT_RE.search("/usr/local/bin/agy --print"))
+        self.assertIsNotNone(nudge.AGENT_RE.search("agy.exe"))
+        self.assertIsNone(nudge.AGENT_RE.search("agency"))
+        self.assertIsNone(nudge.AGENT_RE.search("magyar"))
+        self.assertIsNotNone(nudge.AGENT_WORD.search("agy --dangerously-skip-permissions"))
+        self.assertIsNone(nudge.AGENT_WORD.search("agency"))
+
+
 if __name__ == "__main__":
     unittest.main()
