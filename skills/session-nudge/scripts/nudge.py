@@ -409,32 +409,41 @@ def applescript_str(s: str) -> str:
     return '"' + s.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
 
-def deliver_iterm2(targets: dict[str, int], message: str) -> set[str]:
-    if (
-        SYSTEM != "Darwin"
-        or "iTerm.app/Contents/MacOS/iTerm2"
-        not in run(["ps", "axww", "-o", "command="]).stdout
-    ):
-        return set()
-    ttys = ", ".join(applescript_str(t) for t in targets)
+def _iterm2_write(pending: set[str], message: str) -> tuple[set[str], str]:
+    """Write to the named ttys. Returns (written, osascript error).
+
+    One 60s timeout around every window made a slow or busy iTerm drop the
+    nudge: the AppleEvent died (-1712) before any write, and the caller had
+    already consumed the schedule. A short timeout plus an early exit keeps a
+    hung walk from eating the whole tick.
+    """
+    wanted = ", ".join(applescript_str(t) for t in sorted(pending))
     script = f"""
-with timeout of 60 seconds
+with timeout of 20 seconds
   tell application "iTerm2"
+    set wanted to {{{wanted}}}
     set ok to {{}}
-    -- By window id: "item N of windows" follows z-order, which shifts as
-    -- windows open, close or come to the front. try: a window or session
-    -- closing mid-loop must not abort the others.
+    -- By window id: "item N of windows" follows z-order. try: a window or
+    -- session closing mid-loop must not abort the others. Stop once every
+    -- wanted tty has been written; walking the rest is what blows the timeout.
     repeat with wid in (get id of every window)
+      if (count of wanted) is 0 then exit repeat
       try
         repeat with t in tabs of window id wid
+          if (count of wanted) is 0 then exit repeat
           repeat with s in sessions of t
             try
               set tt to tty of s as text
-              if tt is in {{{ttys}}} then
+              if tt is in wanted then
                 tell s to write text {applescript_str(message)} newline NO
                 delay 0.5
                 tell s to write text (ASCII character 13) newline NO
-                copy tt to end of ok
+                set end of ok to tt
+                set kept to {{}}
+                repeat with w in wanted
+                  if w as text is not tt then set end of kept to w as text
+                end repeat
+                set wanted to kept
                 delay 1
                 tell s to write text (ASCII character 13) newline NO
               end if
@@ -450,12 +459,44 @@ with timeout of 60 seconds
   end tell
 end timeout"""
     out = run(["osascript", "-"], input=script)
-    if out.returncode:
-        log(f"iterm2: osascript failed: {out.stderr.strip()}")
-    sent = {t for t in out.stdout.split("\n") if t in targets}
+    err = out.stderr.strip() if out.returncode else ""
+    sent = {t for t in out.stdout.split("\n") if t in pending}
+    return sent, err
+
+
+def deliver_iterm2(targets: dict[str, int], message: str) -> set[str]:
+    deliver_iterm2.last_error = ""
+    if (
+        SYSTEM != "Darwin"
+        or "iTerm.app/Contents/MacOS/iTerm2"
+        not in run(["ps", "axww", "-o", "command="]).stdout
+    ):
+        return set()
+    pending = set(targets)
+    sent: set[str] = set()
+    for attempt in (1, 2):
+        if not pending:
+            break
+        got, err = _iterm2_write(pending, message)
+        sent |= got
+        pending -= got
+        if not pending or not err:
+            break
+        deliver_iterm2.last_error = err
+        log(f"iterm2: osascript failed: {err}")
+        # -1712 is "AppleEvent timed out": iTerm was busy, not absent. One
+        # retry in this tick covers a brief stall; a still-failing write stays
+        # due for the next tick instead of being recorded as delivered.
+        if attempt == 1 and "-1712" in err:
+            time.sleep(2)
+            continue
+        break
     for t in sorted(sent):
         log(f"iterm2 {t}: sent")
     return sent
+
+
+deliver_iterm2.last_error = ""
 
 
 def _session_id_of(pid: int) -> str:
@@ -709,7 +750,9 @@ def fire_locked() -> None:
         due = list(sessions)
         due_fields = {pid: sessions[pid].copy() for pid in due}
         log(f"--- test fire for pid {', '.join(map(str, due))}")
+        commit_schedule = False
     else:
+        commit_schedule = True
         sessions = listed()
         due, due_fields, changed = [], {}, False
         for pid, f in list(sessions.items()):
@@ -737,17 +780,13 @@ def fire_locked() -> None:
             if changed:
                 write_listed(sessions)
             return
-        for pid in due:
-            if "once_at" in sessions[pid]:
-                del sessions[pid]
-            else:
-                sessions[pid]["last"] = str(int(now))
-        write_listed(sessions)
         log(f"--- firing for pid {', '.join(map(str, due))}")
 
     # Sessions with the same pace share one message (its "next" time). A
     # terminal is nudged at most once per tick, even if several opted-in PIDs
     # (or paces) point at it.
+    delivered_pids: set[int] = set()
+    sent_ttys: set[str] = set()
     groups: dict[tuple[int, bool], dict[str, int]] = {}
     seen: set[str] = set()
     for pid in sorted(due, key=lambda q: ("once_at" in due_fields[q], every(due_fields[q]))):
@@ -771,17 +810,46 @@ def fire_locked() -> None:
         )
         if WINDOWS:
             for pid in targets.values():
-                deliver_console(pid, message)
+                if deliver_console(pid, message):
+                    delivered_pids.add(pid)
             continue
         left = dict(targets)
         for channel in (deliver_tmux, deliver_wezterm, deliver_iterm2, deliver_screen):
             if left:
                 for tty in channel(left, message):
                     left.pop(tty, None)
+        err = getattr(deliver_iterm2, "last_error", "")
         for tty, pid in left.items():
-            log(
-                f"{tty} (pid {pid}): no delivery channel (not tmux, screen, WezTerm or iTerm2) -- skipped"
-            )
+            if err:
+                # iTerm is there; the write failed. Do not call this "no channel".
+                log(f"{tty} (pid {pid}): iTerm2 write failed; will retry next tick -- skipped")
+            else:
+                log(
+                    f"{tty} (pid {pid}): no delivery channel (not tmux, screen, WezTerm or iTerm2) -- skipped"
+                )
+        sent_ttys.update(set(targets) - set(left))
+        for pid, tty in ((pid, tty) for tty, pid in targets.items()):
+            if tty not in left:
+                delivered_pids.add(pid)
+
+    if not commit_schedule:
+        return
+    for pid in due:
+        if pid not in sessions:
+            continue
+        proc_info = is_agent_tui(pid)
+        # A gone TUI cannot be retried. A failed write keeps the old schedule
+        # so the next tick (about a minute later) tries again instead of
+        # waiting out the whole interval.
+        tty = proc_info["tty"] if proc_info else ""
+        if pid in delivered_pids or tty in sent_ttys or not proc_info:
+            if "once_at" in sessions[pid]:
+                del sessions[pid]
+            else:
+                sessions[pid]["last"] = str(int(now))
+        else:
+            log(f"pid {pid}: nudge not delivered; schedule unchanged")
+    write_listed(sessions)
 
 
 # --- scheduler --------------------------------------------------------------------

@@ -40,6 +40,11 @@ Task Scheduler on Windows. It checks opt-ins every minute. Inspect
   helper's candidate list or process details to disambiguate.
 - Delivery supports tmux, GNU screen, WezTerm, iTerm2 on macOS and Windows
   consoles. A plain Unix terminal without a supported channel logs a skip.
+- An iTerm AppleEvent timeout (`-1712`) means iTerm was busy, not that the
+  terminal is unsupported. The write is retried once in that tick. If it still
+  fails, the opt-in stays due and the next scheduler tick tries again. The
+  pace advances only after a write lands, so a timeout does not skip the nudge
+  until the next interval.
 - A Claude Code session hosted by `claude bg-pty-host` has a daemon-owned
   pty. For a viewer inside GNU screen, delivery resolves the session by its
   cc-daemon pty socket. A shared working directory alone cannot identify

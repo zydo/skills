@@ -165,5 +165,73 @@ class OneTimeNudgeTests(unittest.TestCase):
                 self.assertEqual(len(sent), 1)
 
 
+class FailedDeliveryKeepsScheduleTests(unittest.TestCase):
+    def test_iterm_timeout_keeps_one_time_nudge_due(self):
+        with tempfile.TemporaryDirectory(prefix="session-nudge-") as temp:
+            state = Path(temp)
+            include = state / "include"
+            pid, tty = 90636, "/dev/ttys018"
+            process = {"ppid": 1, "tty": tty, "command": "claude"}
+            with ExitStack() as stack:
+                stack.enter_context(patch.object(nudge, "STATE", state))
+                stack.enter_context(patch.object(nudge, "INCLUDE", include))
+                stack.enter_context(patch.object(nudge, "LOCK", state / "lock"))
+                stack.enter_context(patch.object(nudge, "TEST_REQUEST", state / "test-request"))
+                stack.enter_context(patch.object(nudge, "config", return_value={
+                    "interval_minutes": 61, "message": "[{now}] next {next}"}))
+                stack.enter_context(patch.object(nudge, "proc", return_value=process))
+                stack.enter_context(patch.object(nudge, "is_agent_tui", return_value=process))
+                stack.enter_context(patch.object(nudge, "log"))
+                stack.enter_context(patch.object(nudge, "deliver_tmux", return_value=set()))
+                stack.enter_context(patch.object(nudge, "deliver_wezterm", return_value=set()))
+                stack.enter_context(patch.object(nudge, "deliver_screen", return_value=set()))
+
+                def fail(targets, message):
+                    nudge.deliver_iterm2.last_error = "AppleEvent timed out. (-1712)"
+                    return set()
+
+                stack.enter_context(patch.object(nudge, "deliver_iterm2", side_effect=fail))
+                nudge.schedule_once(pid, tty, int(time.time()) - 1)
+                nudge.fire_locked()
+                self.assertIn("once_at=", include.read_text())
+
+    def test_timeout_then_success_sends_the_kept_nudge(self):
+        with tempfile.TemporaryDirectory(prefix="session-nudge-") as temp:
+            state = Path(temp)
+            include = state / "include"
+            pid, tty = 90636, "/dev/ttys018"
+            process = {"ppid": 1, "tty": tty, "command": "claude"}
+            calls = {"n": 0}
+
+            def deliver(targets, message):
+                calls["n"] += 1
+                if calls["n"] == 1:
+                    nudge.deliver_iterm2.last_error = "AppleEvent timed out. (-1712)"
+                    return set()
+                nudge.deliver_iterm2.last_error = ""
+                return {tty}
+
+            with ExitStack() as stack:
+                stack.enter_context(patch.object(nudge, "STATE", state))
+                stack.enter_context(patch.object(nudge, "INCLUDE", include))
+                stack.enter_context(patch.object(nudge, "LOCK", state / "lock"))
+                stack.enter_context(patch.object(nudge, "TEST_REQUEST", state / "test-request"))
+                stack.enter_context(patch.object(nudge, "config", return_value={
+                    "interval_minutes": 61, "message": "[{now}] next {next}"}))
+                stack.enter_context(patch.object(nudge, "proc", return_value=process))
+                stack.enter_context(patch.object(nudge, "is_agent_tui", return_value=process))
+                stack.enter_context(patch.object(nudge, "log"))
+                stack.enter_context(patch.object(nudge, "deliver_tmux", return_value=set()))
+                stack.enter_context(patch.object(nudge, "deliver_wezterm", return_value=set()))
+                stack.enter_context(patch.object(nudge, "deliver_screen", return_value=set()))
+                stack.enter_context(patch.object(nudge, "deliver_iterm2", side_effect=deliver))
+                nudge.schedule_once(pid, tty, int(time.time()) - 1)
+                nudge.fire_locked()
+                self.assertIn("once_at=", include.read_text())
+                nudge.fire_locked()
+                self.assertEqual(include.read_text(), "")
+                self.assertEqual(calls["n"], 2)
+
+
 if __name__ == "__main__":
     unittest.main()
