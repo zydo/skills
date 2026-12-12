@@ -10,6 +10,31 @@ This document explains what the skill does and how it works. The operational
 instructions for AI agents (command table, ASK-USER flow, when to trigger) live
 in [SKILL.md](SKILL.md).
 
+## Install
+
+```
+npx skills add zydo/skills --skill auto-resume
+```
+
+or
+
+```
+gh skill install zydo/skills auto-resume
+```
+
+## Supported
+
+- **Agents:** Claude Code, Codex CLI, Grok Build and Antigravity CLI (agy).
+- **Terminals:** tmux, WezTerm and iTerm2, which are the ones whose screen it
+  can read.
+- **Operating systems:**
+  - macOS: launchd;
+  - Linux: a systemd user timer, or cron.
+
+  On Windows the Task Scheduler job installs, but a console screen cannot be
+  read, so walls are never seen. The same goes for GNU screen.
+- **Python:** 3.9 or later.
+
 ## The problem
 
 When a coding agent hits a usage wall, the session just sits there waiting for a
@@ -35,10 +60,7 @@ local screen read — no tokens, no typing, ever.
 ## How it works
 
 A scheduler job (launchd / systemd user timer / cron / Windows Task Scheduler)
-runs `auto_resume.py fire` every minute. Each opted-in session TUI gets a loop.
-Watching needs a screen it can read: tmux, WezTerm or iTerm2. GNU screen and
-Windows consoles cannot be read, so the job installs there but never sees a
-wall.
+runs `auto_resume.py fire` every minute. Each opted-in session TUI gets a loop:
 
 ```
       ┌───────────────────────────────────────────────────┐
