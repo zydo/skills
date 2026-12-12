@@ -1,0 +1,492 @@
+import io
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+from contextlib import ExitStack, redirect_stdout
+from datetime import datetime
+from pathlib import Path
+from unittest.mock import patch
+from zoneinfo import ZoneInfo
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+import auto_resume as ar
+
+# Real shapes from ~/.claude/projects transcripts and current TUIs.
+WALL_ZH = (
+    "API Error: 503 所有供应商已熔断，无可用渠道. This is a server-side issue, "
+    "usually temporary — try again in a moment.\n\n❯ ? for shortcuts"
+)
+WALL_RELAY = (
+    "API Error: Request rejected (429) · [1308][Usage limit reached for 5 hour. "
+    "Your limit will reset at 2026-10-20 05:55:31] (error type api_error)\n\n❯ "
+)
+WALL_PLAN = "Usage limit reached · limit resets 7:00pm\n\n❯ ? for shortcuts"
+WALL_CODEX = "You've hit your usage limit. Your limit will reset at 3:00 PM\n▌"
+# Antigravity CLI (agy): strings its binary shows on a quota wall.
+WALL_AGY = "Quota limit reached\nMODEL CREDITS  Refreshes in 2h 13m\n> "
+WALL_AGY_CREDITS = "Out of credits · Upgrade to keep going\n> "
+BUSY = "✻ Cogitating… (esc to interrupt · 12 tokens · up arrow to edit)"
+DIALOG = "Allow Bash command? (esc to cancel)"
+IDLE = "⏺ Done. The tests pass.\n\n❯ ? for shortcuts   Context left until auto-compact: 91%"
+
+
+def wall_texts():
+    return [WALL_ZH, WALL_RELAY, WALL_PLAN, WALL_CODEX, WALL_AGY, WALL_AGY_CREDITS]
+
+
+class ClassifyTests(unittest.TestCase):
+    def test_every_real_wall_shape_is_walled(self):
+        for text in wall_texts():
+            with self.subTest(text=text[:40]):
+                self.assertEqual(ar.classify_screen(text), "walled")
+
+    def test_busy_beats_a_wall_error_line(self):
+        text = WALL_ZH.splitlines()[0] + "\n" + BUSY
+        self.assertEqual(ar.classify_screen(text), "busy")
+
+    def test_dialog_counts_as_busy(self):
+        self.assertEqual(ar.classify_screen(DIALOG), "busy")
+
+    def test_excluded_stalls_are_idle(self):
+        for text in (
+            "API Error: Claude's response exceeded the 32000 output token maximum.\n❯",
+            "API Error: 400 The requested model is not supported.\n❯",
+            "API Error: 400 [1301][System detected potentially unsafe or sensitive "
+            "content in input or generation.]\n❯",
+            "API Error: 422 格式转换错误: Your input exceeds the context window of "
+            "this model.\n❯",
+        ):
+            with self.subTest(text=text[:40]):
+                self.assertEqual(ar.classify_screen(text), "idle")
+
+    def test_wall_far_above_the_bottom_is_idle(self):
+        text = "\n".join(
+            ["usage limit reached box"] + [f"chat {i}" for i in range(24)] + ["⏺ ok", IDLE]
+        )
+        self.assertEqual(ar.classify_screen(text), "idle")
+
+    def test_idle_normal_screen(self):
+        self.assertEqual(ar.classify_screen(IDLE), "idle")
+
+    def test_empty_screen_is_unknown(self):
+        self.assertEqual(ar.classify_screen(""), "unknown")
+        self.assertEqual(ar.classify_screen(None), "unknown")
+        self.assertEqual(ar.classify_screen("\n\n\n"), "unknown")
+
+    def test_network_outage_counts_as_a_wall(self):
+        self.assertEqual(
+            ar.classify_screen(
+                "API Error: Can't reach the API server — check your internet or "
+                "DNS (ENOTFOUND) (error type server_error)\n\n❯ "
+            ),
+            "walled",
+        )
+
+
+class PatternTests(unittest.TestCase):
+    def test_builtin_catalog_has_all_three_groups(self):
+        stalls, excludes, catalog = ar.load_patterns()
+        self.assertTrue(any("api" in s for s in stalls))
+        self.assertTrue(any("context window" in e for e in excludes))
+        self.assertTrue(any("usage limit reached" in c for c in catalog))
+        self.assertTrue(any("熔断" in c for c in catalog))
+
+    def test_local_patterns_file_is_merged(self):
+        with tempfile.TemporaryDirectory() as temp:
+            local = Path(temp) / "patterns"
+            local.write_text("# comment\n\nmy-private-wall-phrase\n!never-resume-this\n")
+            with patch.object(ar, "LOCAL_PATTERNS", local):
+                stalls, excludes, catalog = ar.load_patterns()
+            self.assertIn("my-private-wall-phrase", catalog)
+            self.assertIn("never-resume-this", excludes)
+
+    def test_invalid_patterns_are_dropped(self):
+        with patch.object(ar, "log", lambda *_: None):
+            broken = ar.compile_patterns(["ok-pattern", "(unclosed"])
+        self.assertIsNotNone(broken)
+        self.assertTrue(broken.search("saw an OK-PATTERN here"))
+        self.assertFalse(broken.search("(unclosed"))
+
+
+class ParseResetTests(unittest.TestCase):
+    def setUp(self):
+        # 2026-11-10 12:00:00 local, so "today" boundaries are deterministic.
+        self.now = time.mktime((2026, 11, 10, 12, 0, 0, -1, -1, -1))
+
+    def test_iso_datetime_from_relay_messages(self):
+        got = ar.parse_reset_time(
+            "[1308][Usage limit reached for 5 hour. Your limit will reset at "
+            "2026-10-20 05:55:31]", now=self.now)
+        self.assertEqual(
+            datetime.fromtimestamp(got), datetime(2026, 10, 20, 5, 55, 31))
+
+    def test_reltime(self):
+        got = ar.parse_reset_time(
+            "Usage limit reached · continuing automatically in 2h 13m", now=self.now)
+        self.assertEqual(got, int(self.now) + 2 * 3600 + 13 * 60)
+
+    def test_12h_clock_rolls_to_tomorrow_when_passed(self):
+        got = ar.parse_reset_time("resets at 7:00am", now=self.now)
+        local = datetime.fromtimestamp(got)
+        self.assertEqual((local.year, local.month, local.day), (2026, 11, 11))
+        self.assertEqual((local.hour, local.minute), (7, 0))
+
+    def test_12h_clock_stays_today_when_ahead(self):
+        got = ar.parse_reset_time("resets at 7pm", now=self.now)
+        self.assertEqual(datetime.fromtimestamp(got), datetime(2026, 11, 10, 19, 0))
+
+    def test_named_zone(self):
+        # One hour before 5pm Shanghai, so the moment is safely in the future
+        # regardless of this machine's local timezone.
+        five_pm = datetime(2026, 11, 10, 17, 0, tzinfo=ZoneInfo("Asia/Shanghai"))
+        now = int(five_pm.timestamp()) - 3600
+        got = ar.parse_reset_time("resets at 5pm (Asia/Shanghai)", now=now)
+        self.assertEqual(datetime.fromtimestamp(got, ZoneInfo("Asia/Shanghai")), five_pm)
+
+    def test_month_day(self):
+        got = ar.parse_reset_time("resets Nov 17 6:00pm", now=self.now)
+        self.assertEqual(datetime.fromtimestamp(got), datetime(2026, 11, 17, 18, 0))
+
+    def test_agy_refreshes_in(self):
+        got = ar.parse_reset_time(WALL_AGY, now=self.now)
+        self.assertEqual(got, int(self.now) + 2 * 3600 + 13 * 60)
+
+    def test_no_usable_time(self):
+        for text in ("", "limit reached", "Usage limit reached · try later"):
+            with self.subTest(text=text):
+                self.assertIsNone(ar.parse_reset_time(text, now=self.now))
+
+
+class ProbeTests(unittest.TestCase):
+    def test_default_commands_per_agent(self):
+        with patch.object(ar, "config", return_value={"probe_command": ""}):
+            with patch.dict(ar.os.environ, {}, clear=True):
+                self.assertEqual(ar.probe_command("claude")[0], "claude")
+                self.assertEqual(ar.probe_command("codex")[:2], ["codex", "exec"])
+                self.assertEqual(ar.probe_command("grok")[:2], ["grok", "-p"])
+                self.assertEqual(ar.probe_command("agy")[:2], ["agy", "-p"])
+                self.assertIn("hello", ar.probe_command("unknown-agent"))
+
+    def test_env_override_is_used_verbatim(self):
+        with patch.dict(ar.os.environ, {"AUTO_RESUME_PROBE_CMD": "echo ok"}, clear=True):
+            self.assertEqual(ar.probe_command("claude"), ["echo", "ok"])
+
+    def test_agent_of_reads_the_tui_command(self):
+        def proc(pid):
+            return {"ppid": 1, "tty": "/dev/ttys001",
+                    "command": f"/opt/homebrew/bin/{pid} --flag"}
+        self.assertEqual(ar.agent_of(1, {"agent": "codex"}), "codex")
+        with patch.object(ar, "proc", side_effect=lambda p: {
+                "ppid": 1, "tty": "/dev/ttys001", "command": "claude --resume x"}):
+            self.assertEqual(ar.agent_of(2, {}), "claude")
+        with patch.object(ar, "proc", side_effect=lambda p: {
+                "ppid": 1, "tty": "/dev/ttys001",
+                "command": "/Users/me/.local/bin/agy --dangerously-skip-permissions"}):
+            self.assertEqual(ar.agent_of(3, {}), "agy")
+        self.assertTrue(ar.AGENT_RE.search("/Users/me/.local/bin/agy --resume x"))
+
+    def _probe(self, stdout, stderr="", returncode=0):
+        with tempfile.TemporaryDirectory() as temp:
+            with ExitStack() as stack:
+                stack.enter_context(patch.object(ar, "STATE", Path(temp)))
+                stack.enter_context(patch.object(
+                    ar, "config", return_value={
+                        "probe_command": "", "probe_timeout_seconds": 90}))
+                stack.enter_context(patch.dict(ar.os.environ, {}, clear=True))
+                stack.enter_context(patch.object(
+                    ar.shutil, "which", return_value=None))
+                stack.enter_context(patch.object(
+                    ar, "run", return_value=subprocess.CompletedProcess(
+                        ["stub"], returncode, stdout, stderr)))
+                return ar.run_probe("claude")
+
+    def test_healthy_reply_is_ok(self):
+        self.assertEqual(self._probe("Hello! Ready to help.")[0], "ok")
+
+    def test_wall_reply_is_limited(self):
+        for text in ("Usage limit reached. Your limit will reset at 7pm",
+                     "API Error: 503 所有供应商已熔断，无可用渠道"):
+            with self.subTest(text=text[:30]):
+                self.assertEqual(self._probe(text, returncode=1)[0], "limited")
+
+    def test_other_failures_are_errors(self):
+        self.assertEqual(self._probe("", "network unreachable", 2)[0], "error")
+
+    def test_timeout_is_an_error(self):
+        with tempfile.TemporaryDirectory() as temp:
+            with ExitStack() as stack:
+                stack.enter_context(patch.object(ar, "STATE", Path(temp)))
+                stack.enter_context(patch.object(
+                    ar, "config", return_value={
+                        "probe_command": "", "probe_timeout_seconds": 90}))
+                stack.enter_context(patch.dict(ar.os.environ, {}, clear=True))
+                stack.enter_context(patch.object(ar.shutil, "which", return_value=None))
+
+                def raise_timeout(cmd, **kw):
+                    raise subprocess.TimeoutExpired(cmd, 90)
+                stack.enter_context(patch.object(ar, "run", side_effect=raise_timeout))
+                self.assertEqual(ar.run_probe("claude")[0], "error")
+
+
+class FireFlowTests(unittest.TestCase):
+    """fire_locked state machine with the screen, probe and delivery stubbed."""
+
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        state = Path(self.temp.name)
+        self.include = state / "include"
+        self.sent = []
+        self.results = {}
+        self.probe = ("ok", "")
+        patches = [
+            patch.object(ar, "STATE", state),
+            patch.object(ar, "INCLUDE", self.include),
+            patch.object(ar, "LOCK", state / "lock"),
+            patch.object(ar, "TEST_REQUEST", state / "test-request"),
+            patch.object(ar, "LOG", state / "log"),
+            patch.object(ar, "config", return_value={
+                "probe_minutes": 2, "probe_timeout_seconds": 90,
+                "probe_command": "", "message": "[{now}] resume {next}"}),
+            patch.object(ar, "log", lambda *_: None),
+            patch.object(ar, "proc", return_value={
+                "ppid": 1, "tty": "/dev/ttys001", "command": "claude --resume x"}),
+            patch.object(ar, "is_agent_tui", return_value={
+                "ppid": 1, "tty": "/dev/ttys001", "command": "claude --resume x"}),
+            patch.object(ar, "read_screens", side_effect=self._screens),
+            patch.object(ar, "run_probe", side_effect=self._probe_stub),
+            patch.object(ar.shutil, "which", return_value=None),
+            patch.object(ar, "deliver_tmux", side_effect=self._deliver),
+            patch.object(ar, "deliver_wezterm", return_value=set()),
+            patch.object(ar, "deliver_iterm2", return_value=set()),
+            patch.object(ar, "deliver_screen", return_value=set()),
+        ]
+        for p in patches:
+            p.start()
+            self.addCleanup(p.stop)
+
+    def _screens(self, ttys):
+        out = {}
+        for tty in ttys:
+            text = self.results.get("screen")
+            if text is not None:
+                out[tty] = text
+        return out
+
+    def _probe_stub(self, agent):
+        outcome, text = self.probe
+        return outcome, text
+
+    def _deliver(self, targets, message):
+        self.sent.append(message)
+        return set(targets)
+
+    def write_entry(self, **fields):
+        ar.write_listed({4242: {"tty": "/dev/ttys001", "agent": "claude", **fields}})
+
+    def read_entry(self):
+        return ar.listed().get(4242, {})
+
+    def test_first_read_schedules_probe_without_typing(self):
+        self.write_entry(recheck=str(int(time.time()) - 5), state="")
+        self.results["screen"] = WALL_RELAY
+        ar.fire_locked()
+        entry = self.read_entry()
+        self.assertEqual(entry["state"], "walled")
+        self.assertIn("probe", entry)
+        self.assertNotIn("recheck", entry)
+        self.assertEqual(self.sent, [])
+
+    def test_known_reset_schedules_probe_after_it(self):
+        self.write_entry(recheck=str(int(time.time()) - 5), state="")
+        self.results["screen"] = WALL_RELAY  # "reset at 2026-10-20 05:55:31" is past
+        ar.fire_locked()
+        entry = self.read_entry()
+        self.assertLess(int(entry["probe"]), int(time.time()) + 3 * 60)
+
+    def test_probe_ok_while_still_walled_resumes(self):
+        self.write_entry(probe=str(int(time.time()) - 5), state="walled")
+        self.results["screen"] = WALL_RELAY  # re-read after probe still shows it
+        ar.fire_locked()
+        self.assertEqual(len(self.sent), 1)
+        self.assertIn("resume", self.sent[0])
+        entry = self.read_entry()
+        self.assertNotIn("probe", entry)
+        self.assertIn("recheck", entry)
+
+    def test_probe_ok_with_session_running_again_types_nothing(self):
+        self.write_entry(probe=str(int(time.time()) - 5), state="walled")
+        self.results["screen"] = BUSY  # re-read: it resumed by itself
+        ar.fire_locked()
+        self.assertEqual(self.sent, [])
+        entry = self.read_entry()
+        self.assertIn("recheck", entry)
+        self.assertNotIn("probe", entry)
+
+    def test_probe_ok_with_wall_gone_from_screen_types_nothing(self):
+        self.write_entry(probe=str(int(time.time()) - 5), state="walled")
+        self.results["screen"] = IDLE  # continued by hand, turn finished
+        ar.fire_locked()
+        self.assertEqual(self.sent, [])
+        entry = self.read_entry()
+        self.assertEqual(entry["state"], "idle")
+        self.assertIn("recheck", entry)
+        self.assertNotIn("probe", entry)
+
+    def test_ended_session_whose_pid_was_reused_is_dropped_unprobed(self):
+        self.write_entry(probe=str(int(time.time()) - 5), state="walled")
+        probed = []
+        self.probe = ("ok", "hello")
+        with patch.object(ar, "is_agent_tui", return_value=None), \
+                patch.object(ar, "run_probe", side_effect=lambda a: probed.append(a) or self.probe):
+            ar.fire_locked()
+        self.assertEqual(probed, [])
+        self.assertEqual(self.sent, [])
+        self.assertEqual(ar.listed(), {})
+
+    def test_probe_limited_schedules_next_round(self):
+        self.write_entry(probe=str(int(time.time()) - 5), state="walled")
+        self.probe = ("limited", "Usage limit reached. Your limit will reset at 7:00pm")
+        ar.fire_locked()
+        entry = self.read_entry()
+        self.assertIn("probe", entry)
+        self.assertEqual(self.sent, [])
+
+    def test_ten_probe_errors_fall_back_to_watching(self):
+        self.write_entry(probe=str(int(time.time()) - 5), state="walled", perr="9")
+        self.probe = ("error", "connection refused")
+        ar.fire_locked()
+        entry = self.read_entry()
+        self.assertNotIn("probe", entry)
+        self.assertIn("recheck", entry)
+        self.assertEqual(self.sent, [])
+
+    def test_busy_then_walled_then_busy_transitions(self):
+        self.write_entry(recheck=str(int(time.time()) - 5), state="")
+        self.results["screen"] = BUSY
+        ar.fire_locked()
+        self.assertIn("recheck", self.read_entry())
+        # still in the future: the next tick reads nothing
+        ar.fire_locked()
+        self.assertEqual(self.sent, [])
+        # wall appears while working
+        entries = ar.listed()
+        entries[4242]["recheck"] = str(int(time.time()) - 5)
+        ar.write_listed(entries)
+        self.results["screen"] = WALL_ZH
+        ar.fire_locked()
+        self.assertIn("probe", self.read_entry())
+        # endpoint returns, session resumes itself
+        self.probe = ("ok", "")
+        entries = ar.listed()
+        entries[4242]["probe"] = str(int(time.time()) - 5)
+        ar.write_listed(entries)
+        self.results["screen"] = BUSY
+        ar.fire_locked()
+        self.assertEqual(self.sent, [])
+        self.assertIn("recheck", self.read_entry())
+
+    def test_idle_screen_keeps_watching_without_nudging(self):
+        self.write_entry(recheck=str(int(time.time()) - 5), state="busy")
+        self.results["screen"] = IDLE
+        ar.fire_locked()
+        entry = self.read_entry()
+        self.assertEqual(entry["state"], "idle")
+        self.assertIn("recheck", entry)
+        self.assertEqual(self.sent, [])
+
+
+class DeliveryTests(unittest.TestCase):
+    def test_one_delivery_per_terminal_and_message_is_formatted(self):
+        sent = []
+        with tempfile.TemporaryDirectory() as temp:
+            state = Path(temp)
+            with ExitStack() as stack:
+                stack.enter_context(patch.object(ar, "STATE", state))
+                stack.enter_context(patch.object(ar, "INCLUDE", state / "include"))
+                stack.enter_context(patch.object(ar, "LOCK", state / "lock"))
+                stack.enter_context(patch.object(ar, "TEST_REQUEST", state / "tr"))
+                stack.enter_context(patch.object(ar, "LOG", state / "log"))
+                stack.enter_context(patch.object(ar, "config", return_value={
+                    "message": "[{now}] resume {next}"}))
+                stack.enter_context(patch.object(ar, "log", lambda *_: None))
+                stack.enter_context(patch.object(ar, "proc", return_value={
+                    "ppid": 1, "tty": "/dev/ttys001", "command": "claude"}))
+                stack.enter_context(patch.object(ar, "is_agent_tui", return_value={
+                    "ppid": 1, "tty": "/dev/ttys001", "command": "claude"}))
+                stack.enter_context(patch.object(
+                    ar, "deliver_iterm2",
+                    side_effect=lambda targets, msg: (sent.append(msg), set(targets))[1]))
+                stack.enter_context(patch.object(ar, "deliver_tmux", return_value=set()))
+                stack.enter_context(patch.object(ar, "deliver_wezterm", return_value=set()))
+                stack.enter_context(patch.object(ar, "deliver_screen", return_value=set()))
+                ar.TEST_REQUEST.write_text("4242 test\n4243 test\n")
+                ar.fire_locked()
+        self.assertEqual(len(sent), 1)
+        self.assertRegex(sent[0], r"^\[\d\d:\d\d:\d\d [A-Z]+\] resume")
+        self.assertNotIn("{now}", sent[0])
+
+
+class FindTargetTests(unittest.TestCase):
+    def test_api_worker_finds_the_unique_tui_in_the_project(self):
+        shell = {"ppid": 1, "tty": None, "command": "bash -lc codex"}
+        with ExitStack() as stack:
+            stack.enter_context(patch.dict(ar.os.environ, {"CLAUDE_PID": ""}, clear=True))
+            stack.enter_context(patch.object(ar, "claude_sessions", return_value=[]))
+            stack.enter_context(patch.object(ar.os, "getppid", return_value=100))
+            stack.enter_context(
+                patch.object(ar, "proc", side_effect=lambda pid: shell if pid == 100 else None)
+            )
+            stack.enter_context(
+                patch.object(ar, "agent_tuis_in_cwd", return_value=[(90636, "/dev/ttys018")])
+            )
+            stack.enter_context(patch.object(ar.os, "getcwd", return_value="/workspace/app"))
+            self.assertEqual(ar.find_target(None), (90636, "/dev/ttys018"))
+
+    def test_api_worker_refuses_to_guess_between_project_terminals(self):
+        shell = {"ppid": 1, "tty": None, "command": "bash -lc codex"}
+        output = io.StringIO()
+        with ExitStack() as stack:
+            stack.enter_context(patch.dict(ar.os.environ, {"CLAUDE_PID": ""}, clear=True))
+            stack.enter_context(patch.object(ar, "claude_sessions", return_value=[]))
+            stack.enter_context(patch.object(ar.os, "getppid", return_value=100))
+            stack.enter_context(
+                patch.object(ar, "proc", side_effect=lambda pid: shell if pid == 100 else None)
+            )
+            stack.enter_context(
+                patch.object(
+                    ar,
+                    "agent_tuis_in_cwd",
+                    return_value=[(10, "/dev/ttys010"), (20, "/dev/ttys020")],
+                )
+            )
+            stack.enter_context(patch.object(ar.os, "getcwd", return_value="/workspace/app"))
+            stack.enter_context(redirect_stdout(output))
+            self.assertIsNone(ar.find_target(None))
+        self.assertIn("--pid 10", output.getvalue())
+        self.assertIn("--pid 20", output.getvalue())
+
+
+class LoginShellTests(unittest.TestCase):
+    """The probe runs under the user's own POSIX login shell."""
+
+    def _shell(self, pw_shell, executable=True):
+        entry = type("pw", (), {"pw_shell": pw_shell})()
+        with patch("pwd.getpwuid", return_value=entry), \
+                patch.object(ar.os, "access", return_value=executable):
+            return ar.login_shell()
+
+    @unittest.skipIf(ar.WINDOWS, "no login shells on Windows")
+    def test_posix_login_shell_is_used(self):
+        self.assertEqual(self._shell("/opt/homebrew/bin/bash"), "/opt/homebrew/bin/bash")
+
+    @unittest.skipIf(ar.WINDOWS, "no login shells on Windows")
+    def test_non_posix_or_missing_shell_falls_back_to_sh(self):
+        self.assertEqual(self._shell("/opt/homebrew/bin/fish"), "/bin/sh")
+        self.assertEqual(self._shell("/bin/zsh", executable=False), "/bin/sh")
+
+
+if __name__ == "__main__":
+    unittest.main()

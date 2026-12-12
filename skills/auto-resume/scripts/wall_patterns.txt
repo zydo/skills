@@ -1,0 +1,110 @@
+# Wall-pattern catalog for auto-resume.
+#
+# Three kinds of line, all case-insensitive Python regex fragments matched
+# against the bottom of the visible pane and against probe output:
+#   @ ...  stall markers - any of these means the turn hit an endpoint error
+#   ! ...  exclusions - errors a fresh request cannot get past; never a wall
+#   bare   known wall phrasings: usage/rate/quota walls in any wording seen in
+#          real traffic, including gateway/relay families (one-api, new-api,
+#          OpenRouter, LiteLLM) in English and Chinese
+#
+# Sources: this catalog was mined from real session corpora. To extend it:
+#   find ~/.claude/projects -name '*.jsonl' -mtime -45 -size -50M -print0 \
+#     | LC_ALL=C xargs -0 grep -h -o 'API Error[^"\\]\{0,160\}' | LC_ALL=C sort -u
+# plus targeted greps for the local-language keywords you hit. Machine-local
+# additions belong in ~/.local/state/auto-resume/patterns (same format); that
+# file is merged on top of this one and survives skill updates.
+#
+# Evidence noted here (from ~/.claude/projects transcripts, 2026-10):
+#   API Error: 503 所有供应商已熔断，无可用渠道          - relay failover exhausted
+#   API Error: Request rejected (429) · [1308][Usage limit reached for 5
+#     hour. Your limit will reset at 2026-10-20 05:55:31] - relay quota wall
+#   Usage limit reached · continuing automatically ...   - Claude Code plan wall
+#   API Error: Can't reach the API server ... (ENOTFOUND) - outage, probe-recovers
+#
+# Antigravity CLI (agy) wording, from the strings its binary shows (2026-12):
+#   "Quota limit reached", "Out of credits", "Upgrade to keep going",
+#   "MODEL CREDITS ... Refreshes in %s", RESOURCE_EXHAUSTED / "exhausted your
+#   capacity" (its own quota regex), and from its logs "No capacity available
+#   for model ... UNAVAILABLE (code 503)", which it retries on its own.
+
+# --- stall markers -----------------------------------------------------------
+# Claude Code prefixes every surfaced endpoint error with "API Error:", which
+# makes the marker language-independent: unknown gateways, models and phrasings
+# are still caught by the prefix even when nothing below matches.
+@api[ _-]?error
+@request rejected \(\d{3}\)
+@stream (error|disconnected)|connection (error|closed|refused|reset)
+@overloaded_error
+
+# --- exclusions --------------------------------------------------------------
+# These stall but a fresh identical request fails the same way (config bug,
+# prompt too big, content refused), so probing and a resume nudge cannot help.
+!not supported
+!model[_ ]not[_ ]found
+!context window
+!output token maximum
+!max[_ ]output[_ ]tokens
+!sensitive content
+!content (policy|filter|moderation)
+!invalid (request|schema)
+!validation error
+!invalid_request_error
+!格式转换错误
+!内容(安全|违规|敏感)
+
+# --- usage / quota walls -----------------------------------------------------
+usage limit reached
+hit your usage limit
+usage_limit_reached
+5-hour limit
+weekly limit
+limit will reset
+exhausted your usage
+grace window active
+exceeded your current quota
+insufficient_quota
+quota (exceeded|exhausted|will reset)
+credit balance
+insufficient (credit|balance|funds)
+billing[_ ]not[_ ]active
+your account is not active
+spend limit reached
+daily limit reached
+quota limit reached
+out of credits
+upgrade to keep going
+resource[_ ]exhausted
+exhausted your capacity
+
+# --- rate limits -------------------------------------------------------------
+rate[ _-]?limit
+rate_limit_error
+too many requests
+request rejected \(429\)
+429.{0,40}(limit|quota|rate|too many|reject|throttl)
+
+# --- outages / capacity ------------------------------------------------------
+overloaded
+can't reach the (api )?server
+bad gateway
+service unavailable
+no capacity available
+
+# --- gateway / router families (one-api, new-api, OpenRouter, LiteLLM, ...) --
+熔断
+无可用(渠道|供应商|模型|通道|节点)
+(渠道|供应商|通道|节点|上游).{0,12}(不可用|已禁用|失败|异常|耗尽|繁忙)
+用量(已达上限|上限|超限|已用完)
+额度(已用完|已用尽|不足|超限|用完)
+余额不足
+配额(不足|超限|已用完)
+限流
+负载已饱和
+no available (channel|provider|model|endpoint|deployment)
+all (channels|providers|models|upstreams).{0,30}(circuit|unavailable|failed|disabled|down|filtered|exhausted)
+provider returned error
+no allowed providers
+all providers were filtered
+no deployments available
+\b(500|502|503|529)\b.{0,60}(熔断|无可用|渠道|供应商|provider|channel|upstream)
