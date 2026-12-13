@@ -1,9 +1,38 @@
 ---
 name: auto-resume
-description: Resume Claude Code, Codex CLI, Grok Build or Antigravity CLI (agy) sessions by themselves once a usage wall, rate limit, relay quota or API outage lifts, typing a single "continue" only after a probe proves the endpoint answers again. Use when the user wants a session to carry on after its quota resets ("keep going when the limit resets", "resume me after the 5-hour wall", "watch this session overnight"), to turn auto-resume on, off or check its status, to install, test or retune the background job, or to teach it a wall message it missed. For fixed-interval keepalive nudges, use session-nudge instead.
+description: 'Background watcher for Claude Code, Codex CLI, Grok Build and Antigravity CLI (agy) terminals: once a session stalls on a usage limit, rate limit, relay quota or API outage, it waits until the endpoint answers again, then types one "continue" into that terminal by itself. Use only when the user asks for that unattended continuation ("when the 5-hour limit resets, continue this Codex session automatically", "resume this session once the API is back") or to manage it: turn it on or off, check whether it is on (including "that auto-resume from earlier"), install, test or retune it, or teach it a missed wall message. Not for continuing work now: "resume", "continue until done", "keep going" or "the quota is back, carry on" ask you to do the task yourself, even after a crash, limit or outage. Not for discussing or improving this skill, fixed-time or periodic nudges (session-nudge), restarting crashed processes, or resuming a render, download or file from a checkpoint.'
 ---
 
 # Auto-resume
+
+## Before running anything
+
+Decide what the user wants you to do, and act on that:
+
+- **Take over unfinished work now** (resume, continue until done, keep
+  going, the limit is back): do the work yourself. Look at the project,
+  the conversation, logs or checkpoints and carry on. A mention of a
+  crash, limit, outage or lost connection does not call for this helper,
+  and "until done" or "don't stop" do not authorize installing or turning
+  on a background job.
+- **Continue a stalled CLI session by itself later**, once a limit resets or
+  an outage ends, or manage that automation (on, off, is it on, test,
+  retune; "turn off that auto-resume from earlier" counts): use the helper
+  below. The user does not have to name the skill.
+- **Discuss, review or improve this skill** (did it misfire, write up
+  changes, explain how it works): read files as needed, but run no action,
+  not even `status`. On a machine without the background job, `status`,
+  `on`, `install` and `test` all create it.
+- **Both now and later** ("continue now; if the limit hits again, resume by
+  itself"): do the current work, and handle the automation as its own
+  request. Ask one short question only when you must decide whether to turn
+  the automation on and the request leaves it open.
+
+Fixed-time or periodic nudges belong to session-nudge. Restarting a crashed
+process, or resuming a render, download or file from a checkpoint, is the
+task itself, not this skill.
+
+## The helper
 
 One helper does everything. Run it with the Python 3.9+ on PATH:
 
