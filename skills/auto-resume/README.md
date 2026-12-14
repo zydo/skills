@@ -196,7 +196,7 @@ when the skill lives on an external drive, a launchd-spawned python reading
 inside `open()`). So `install()` snapshots the runtime files (`auto_resume.py`,
 `wall_patterns.txt`, `templates/`) onto the boot volume at
 `~/Library/Application Support/auto-resume/`, and **the scheduler job runs the
-snapshot**. Every `status`/`on`/`install`/`test` compares the copy byte-for-byte
+snapshot**. Every `status`/`on`/`install`/`test`/bare call compares the copy byte-for-byte
 and refreshes it — the checkout remains the single source of truth, and edits
 reach the running job at the next such command.
 

@@ -488,5 +488,36 @@ class LoginShellTests(unittest.TestCase):
         self.assertEqual(self._shell("/bin/zsh", executable=False), "/bin/sh")
 
 
+class DefaultActionTests(unittest.TestCase):
+    """A call without an action opts in once and never resets a running watch."""
+
+    def _run(self, *args):
+        out = io.StringIO()
+        with patch.object(sys, "argv", ["auto_resume.py", *args]), redirect_stdout(out):
+            ar.main()
+        return out.getvalue()
+
+    def test_bare_call_turns_on_then_only_reports(self):
+        with tempfile.TemporaryDirectory() as tmp, ExitStack() as stack:
+            state = Path(tmp)
+            proc = {"tty": "/dev/ttys999", "command": "claude"}
+            for name, value in (("STATE", state), ("INCLUDE", state / "include"),
+                                ("LOCK", state / "lock"), ("CONFIG", state / "config.json"),
+                                ("ensure_installed", lambda: None),
+                                ("find_target", lambda pid: (pid or 4242, "/dev/ttys999")),
+                                ("agent_of", lambda *a: "claude"),
+                                ("proc", lambda pid: proc)):
+                stack.enter_context(patch.object(ar, name, value))
+            self.assertIn("disabled", self._run("status"))
+            self.assertIn("enabled", self._run())
+            entries = ar.listed()
+            entries[4242].update(state="walled", probe="1900000000")
+            ar.write_listed(entries)
+            self.assertIn("next probe", self._run())
+            self.assertEqual(ar.listed()[4242]["probe"], "1900000000")
+            self.assertIn("disabled", self._run("off"))
+            self.assertIn("enabled", self._run("--pid", "4242"))
+
+
 if __name__ == "__main__":
     unittest.main()

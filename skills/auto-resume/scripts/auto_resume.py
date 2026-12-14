@@ -11,7 +11,8 @@ context via claude -p / codex exec / grok -p / agy -p) polls the endpoint until 
 answers, and only then is a resume nudge typed into the session. Busy or
 healthy sessions are never touched; there are no interval nudges here.
 
-usage: auto_resume.py [status|enable|on|disable|off] [--pid N]
+usage: auto_resume.py [--pid N]          (no action: turn on if off, else status)
+       auto_resume.py status|enable|on|disable|off [--pid N]
        auto_resume.py install [--probe-minutes N] [--probe-timeout N] | uninstall
        auto_resume.py test [--channel tmux|wezterm|iterm2|console] [--pid N]
        auto_resume.py fire                (what the scheduler runs each minute)
@@ -1823,7 +1824,7 @@ def main() -> None:
     args = sys.argv[1:]
     if {"-h", "--help", "help"} & set(args):
         return print(__doc__.strip())
-    action = args[0] if args and not args[0].startswith("-") else "status"
+    action = args[0] if args and not args[0].startswith("-") else "default"
 
     def opt(name: str) -> str | None:
         if name not in args:
@@ -1866,7 +1867,7 @@ def main() -> None:
         if not installed():
             print(f"Scheduler job was missing or out of date; installed {install()}.")
         sys.exit(0 if e2e_test(opt("--channel"), pid) else 1)
-    if action not in ("status", "enable", "disable"):
+    if action not in ("default", "status", "enable", "disable"):
         sys.exit(__doc__.strip())
     # Turning auto-resume off must not install a background job or start setup.
     if action != "disable":
@@ -1877,6 +1878,8 @@ def main() -> None:
     if not found:
         return
     pid, tty = found
+    if action == "default":  # bare call: opt in, but leave a running watch untouched
+        action = "status" if pid in listed() else "enable"
     if action in ("enable", "disable"):
         with state_lock() as locked:
             if not locked:

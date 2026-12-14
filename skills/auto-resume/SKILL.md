@@ -22,7 +22,7 @@ Decide what the user wants you to do, and act on that:
 - **Discuss, review or improve this skill** (did it misfire, write up
   changes, explain how it works): read files as needed, but run no action,
   not even `status`. On a machine without the background job, `status`,
-  `on`, `install` and `test` all create it.
+  `on`, `install`, `test` and a call without an action all create it.
 - **Both now and later** ("continue now; if the limit hits again, resume by
   itself"): do the current work, and handle the automation as its own
   request. Ask one short question only when you must decide whether to turn
@@ -37,7 +37,7 @@ task itself, not this skill.
 One helper does everything. Run it with the Python 3.9+ on PATH:
 
 ```sh
-python3 <this skill's directory>/scripts/auto_resume.py <action> [options]
+python3 <this skill's directory>/scripts/auto_resume.py [action] [options]
 ```
 
 It is the interface: do not edit the scheduler job, the state files or the
@@ -50,7 +50,8 @@ and with this skill's location.
 |---|---|
 | `on`, `enable`, "resume this session when the limit resets" | `on` |
 | `off`, `disable` | `off` |
-| nothing, `status`, "is it watching?" | `status` |
+| nothing (just the skill's name) | no action: turns it on if it is off, otherwise only reports status |
+| `status`, "is it watching?" | `status` |
 | about another terminal | add `--pid N` |
 | "probe every 5 min", "give probes longer" | `install --probe-minutes 5` / `--probe-timeout S` |
 | "test it", or the first use on a machine | `test` |

@@ -59,7 +59,7 @@ session and follow `auto-resume.log`.
 launchd agents have no Removable-Volumes grant, so they cannot read a
 checkout on an external drive. The job therefore runs a copy of the runtime
 files kept in `~/Library/Application Support/auto-resume/`. The copy is
-refreshed on every `status`, `on`, `install` and `test`, so an edit to the
+refreshed on every `status`, `on`, `install`, `test` and bare call, so an edit to the
 skill, such as new catalog lines, reaches the running job at the next of
 those commands.
 
