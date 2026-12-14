@@ -89,6 +89,7 @@ AGENT_WORD = re.compile(r"\b(claude|codex|grok|agy)\b", re.I)
 DEFAULT_PROBE_MINUTES = 2
 DEFAULT_PROBE_TIMEOUT = 90
 MAX_PROBE_ERRORS = 10  # consecutive failed probes before standing down
+FALSE_RESUME_WINDOW = 600  # a wall this soon (s) after a resume means the probe misled
 
 
 def run(cmd: list[str], **kw) -> subprocess.CompletedProcess:
@@ -389,6 +390,20 @@ def compile_patterns(fragments: list[str]) -> re.Pattern | None:
 BUSY_RE = re.compile(r"esc to interrupt|esc to cancel", re.I)
 
 
+def screen_bottom(text: str | None) -> str:
+    """The last 12 non-empty lines: where limit notices sit. Readers may return
+    the whole scrollback (iTerm2 does), so nothing may be read from its start."""
+    return "\n".join([line for line in (text or "").splitlines() if line.strip()][-12:])
+
+
+def wall_line(text: str | None) -> str:
+    """The newest bottom line that looks like a wall, for the log."""
+    stalls, _excludes, catalog = load_patterns()
+    pattern = compile_patterns(stalls + catalog)
+    hits = [x for x in screen_bottom(text).splitlines() if pattern and pattern.search(x)]
+    return " ".join(hits[-1].split())[:160] if hits else ""
+
+
 def classify_screen(text: str | None) -> str:
     """busy | walled | idle | unknown from the visible pane text.
 
@@ -405,7 +420,7 @@ def classify_screen(text: str | None) -> str:
     if BUSY_RE.search("\n".join(lines[-6:])):
         return "busy"
     stalls, excludes, catalog = load_patterns()
-    bottom = "\n".join(lines[-12:])
+    bottom = screen_bottom(text)
     if excludes:
         excl = compile_patterns(excludes)
         if excl and excl.search(bottom):
@@ -422,8 +437,13 @@ def classify_screen(text: str | None) -> str:
     return "idle"
 
 
-def parse_reset_time(text: str, now: float | None = None) -> int | None:
+def parse_reset_time(text: str, now: float | None = None, fresh: bool = True) -> int | None:
     """Epoch of the reset moment a stall message names, best effort.
+
+    The last message in the text wins: older notices sit above it. A bare clock
+    time that has passed today means tomorrow when the message is fresh (a probe
+    reply). On a screen (fresh=False) it usually means the notice is old and the
+    wall has lifted already, so more than 12 hours ahead counts as unknown.
 
     Handles the shapes seen in real corpora: "resets at 7pm (Asia/Shanghai)",
     "resets Nov 17 6:00pm", "limit resets 17:00", "continuing automatically
@@ -433,16 +453,19 @@ def parse_reset_time(text: str, now: float | None = None) -> int | None:
     if not text:
         return None
     now = now if now is not None else time.time()
-    chunk = text[:4000]
+    chunk = text[-8000:]
     tz = None
-    m = re.search(r"\(([A-Za-z]{1,20}/[A-Za-z_+|-]{1,30})\)", chunk)
-    if m:
+
+    def zone_of(part: str):
+        names = re.findall(r"\(([A-Za-z]{1,20}/[A-Za-z_+|-]{1,30})\)", part)
+        if not names:
+            return None
         try:
             from zoneinfo import ZoneInfo
 
-            tz = ZoneInfo(m.group(1))
+            return ZoneInfo(names[-1])
         except Exception:
-            tz = None
+            return None
 
     def base_now() -> datetime:
         if tz is not None:
@@ -459,7 +482,9 @@ def parse_reset_time(text: str, now: float | None = None) -> int | None:
         ["jan", "feb", "mar", "apr", "may", "jun",
          "jul", "aug", "sep", "oct", "nov", "dec"], 1)}
 
-    for seg in re.findall(r"(?:resets?|resetting|refreshes|automatically)[^\n]{0,80}", chunk, re.I):
+    segs = re.findall(r"(?:resets?|resetting|refreshes|automatically)[^\n]{0,80}", chunk, re.I)
+    for seg in reversed(segs):
+        tz = zone_of(seg) or zone_of(chunk)
         # ISO datetime first: "reset at 2026-10-20 05:55:31"
         iso = re.search(
             r"(\d{4})-(\d{2})-(\d{2})[ T](\d{1,2}):(\d{2})(?::(\d{2}))?", seg)
@@ -530,6 +555,8 @@ def parse_reset_time(text: str, now: float | None = None) -> int | None:
                     epoch = None
             else:
                 epoch = epoch_of(cand + timedelta(days=1))
+        if epoch and not fresh and epoch > now + (60 * 86400 if md else 12 * 3600):
+            return None
         if epoch and epoch > now - 60:
             return epoch
     return None
@@ -582,6 +609,24 @@ def login_shell() -> str:
     if shell and Path(shell).name in POSIX_SHELLS and os.access(shell, os.X_OK):
         return shell
     return "/bin/sh"
+
+
+def route_changed(pid: int, agent: str) -> bool:
+    """True when Claude Code's settings were rewritten after this session began.
+
+    A provider switcher edits settings.json: a new `claude -p` then talks to the
+    new provider while the running session may stay on the old one, so a probe
+    can be answered by an endpoint the session does not use.
+    """
+    if agent != "claude" or WINDOWS:
+        return False
+    base = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
+    out = run(["ps", "-o", "lstart=", "-p", str(pid)], env={**os.environ, "LC_ALL": "C"})
+    try:
+        began = datetime.strptime(" ".join(out.stdout.split()), "%a %b %d %H:%M:%S %Y")
+        return (base / "settings.json").stat().st_mtime > began.timestamp() + 5
+    except (OSError, ValueError):
+        return False
 
 
 def run_probe(agent: str) -> tuple[str, str]:
@@ -1093,8 +1138,18 @@ def fire_locked() -> None:
             f["state"] = state
             if state == "walled":
                 f.pop("recheck", None)  # probes take over the loop until recovery
-                reset = parse_reset_time(text or "")
+                reset = parse_reset_time(screen_bottom(text), fresh=False)
                 f["reset"] = str(int(reset)) if reset else ""
+                log(f"{tty} (pid {pid}): wall text: {wall_line(text)}")
+                # Walled again right after a resume: that probe's answer did not
+                # hold for this session, so try less and less often.
+                nudged = _num(f.get("nudged"))
+                if nudged and now - nudged < FALSE_RESUME_WINDOW:
+                    strikes = int(f.get("strikes", "0") or 0) + 1
+                else:
+                    strikes = 0
+                f["strikes"] = str(strikes)
+                wait = min(step * 4**strikes, max(step, 3600))
                 if reset and reset > now + 30:
                     f["probe"] = str(int(reset + 20))
                     when = datetime.fromtimestamp(reset).astimezone()
@@ -1103,11 +1158,17 @@ def fire_locked() -> None:
                         "-- probe scheduled then, no nudge typed"
                     )
                 else:
-                    f["probe"] = str(int(now + step))
-                    log(
-                        f"{tty} (pid {pid}): wall on screen -- probing every "
-                        f"{probe_minutes()} min, no nudge typed"
-                    )
+                    f["probe"] = str(int(now + wait))
+                    if strikes:
+                        log(
+                            f"{tty} (pid {pid}): walled again {int((now - nudged) // 60)} min after "
+                            f"a resume ({strikes} in a row) -- next probe in {int(wait // 60)} min"
+                        )
+                    else:
+                        log(
+                            f"{tty} (pid {pid}): wall on screen -- probing every "
+                            f"{probe_minutes()} min, no nudge typed"
+                        )
             else:  # busy, idle or unknown: keep watching
                 f["recheck"] = str(int(now + step))
                 if state != prev and state == "busy":
@@ -1121,24 +1182,47 @@ def fire_locked() -> None:
         for pid in probes:
             f = sessions[pid]
             tty = f.get("tty", "?")
-            outcome, text = run_probe(agent_of(pid, f))
+            agent = agent_of(pid, f)
+            outcome, text = run_probe(agent)
             if outcome == "ok":
+                due = _num(f.get("reset"))  # reset moment noted when the wall was first read
+                log(
+                    f"{tty} (pid {pid}): probe answered: {' '.join(text.split())[:120]!r}"
+                    + (
+                        " (settings.json changed since this session started, so the "
+                        "probe may have used another provider)"
+                        if route_changed(pid, agent)
+                        else ""
+                    )
+                )
                 f.pop("probe", None)
                 f.pop("reset", None)
                 f.pop("perr", None)
                 # Re-read first: the TUI may have resumed itself (Claude Code
                 # auto-continues after plan walls; retry loops self-heal).
                 state = "unknown"
+                later = None
                 if f.get("tty"):
                     more = read_screens({f["tty"]})
                     if f["tty"] in more:
                         state = classify_screen(more[f["tty"]])
+                        later = parse_reset_time(screen_bottom(more[f["tty"]]), fresh=False)
                 f["state"] = state
                 if state == "busy":
                     f["recheck"] = str(int(now + step))
                     log(
                         f"{tty} (pid {pid}): endpoint is back -- session is running "
                         "again on its own, no nudge typed"
+                    )
+                elif state == "walled" and later and later > now + 30 and not (due and due <= now):
+                    # The session's own notice outranks the probe, which may
+                    # have been answered by another account or provider.
+                    f["reset"] = str(int(later))
+                    f["probe"] = str(int(later + 20))
+                    when = datetime.fromtimestamp(later).astimezone()
+                    log(
+                        f"{tty} (pid {pid}): the probe was answered, but this session's wall "
+                        f"lasts until {when:%Y-%m-%d %H:%M:%S} -- probe scheduled then, no nudge typed"
                     )
                 elif state == "idle":
                     # The wall is gone from the screen: someone continued by
@@ -1151,6 +1235,7 @@ def fire_locked() -> None:
                     )
                 else:
                     f["recheck"] = str(int(now + step))
+                    f["nudged"] = str(int(now))
                     nudges[pid] = f.copy()
                     log(f"{tty} (pid {pid}): endpoint is back -- resuming it")
             elif outcome == "limited":
@@ -1890,6 +1975,8 @@ def main() -> None:
                 f.pop("probe", None)
                 f.pop("reset", None)
                 f.pop("perr", None)
+                f.pop("nudged", None)
+                f.pop("strikes", None)
                 f["state"] = ""
                 f["recheck"] = str(int(time.time()))  # first screen read next tick
                 f["tty"] = tty

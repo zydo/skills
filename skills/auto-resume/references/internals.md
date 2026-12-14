@@ -17,7 +17,8 @@ context loads. It is wrapped in the user's own login shell (`$SHELL -lc`, or
 `/bin/sh` when that shell is not POSIX, such as fish), so it carries the
 proxy and provider exports the user's shells have and the scheduler job
 lacks. There are three outcomes:
-- `ok`: exit 0 with output.
+- `ok`: exit 0 with output. Ignored while the session's own screen names a
+  reset time that is still ahead.
 - `limited`: the reply itself reports a wall. If it names a reset time, the
   next probe is moved to just after it.
 - `error`: anything else. Probing continues, and after ten in a row it drops
@@ -42,7 +43,8 @@ The state lives in `~/.local/state/auto-resume/`. On Windows it is
 `%LOCALAPPDATA%\auto-resume\`, and `AUTO_RESUME_HOME` overrides both. It
 holds:
 - `include`: one line per opted-in PID, with the fields `tty`, `agent`,
-  `state`, `probe`, `reset`, `recheck` and `perr`;
+  `state`, `probe`, `reset`, `recheck`, `perr`, `nudged` (last resume) and
+  `strikes` (walls that came back within 10 minutes of a resume);
 - `config.json`;
 - `auto-resume.log`: every transition, probe and delivery. When it passes
   1 MB it is cut to its newer half;

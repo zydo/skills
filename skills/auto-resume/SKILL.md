@@ -79,12 +79,15 @@ A scheduler job runs `fire` every minute. For each opted-in terminal it:
    the wall names its reset time (`resets 7pm (Asia/Shanghai)`,
    `reset at 2026-10-20 05:55:31`, `in 2h 13m`, `Refreshes in 2h 13m`), a
    single probe is scheduled just after it; otherwise probes run on the
-   cadence. A rejected probe costs no quota.
+   cadence. A rejected probe costs no quota. An answered probe never
+   overrides a reset time still ahead on the session's own screen: after a
+   provider switch, a probe can reach an endpoint the session does not use.
 4. **Resumes once.** When a probe gets a real answer, the screen is read
    again. If the session is already running (Claude Code continues by
    itself after plan walls), or the wall is gone because someone continued
    by hand, nothing is typed. Otherwise one resume message is typed, usually
-   seconds after the reset.
+   seconds after the reset. If the wall is back within 10 minutes, the next
+   tries wait longer (8, 32, then 60 minutes).
 
 Ten failed probes in a row (network, auth, a broken CLI) drop back to
 watching; the next wall sighting probes again. An opted-in session that
@@ -131,6 +134,14 @@ skill updates.
 
 On macOS the job runs a snapshot of these files. It is refreshed on the next
 `status`, `on`, `install` or `test`, so run one after editing the catalog.
+
+## When it resumed too early or too late
+
+Read `auto-resume.log` in the state directory. Each wall logs the line it
+matched and the reset time read from it, and each answered probe logs the
+reply and whether the CLI settings changed after the session started. Compare
+with the session's transcript and with the probe's own transcript, which names
+the model that answered.
 
 ## Reference
 

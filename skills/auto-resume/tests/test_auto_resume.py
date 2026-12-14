@@ -153,6 +153,18 @@ class ParseResetTests(unittest.TestCase):
         got = ar.parse_reset_time(WALL_AGY, now=self.now)
         self.assertEqual(got, int(self.now) + 2 * 3600 + 13 * 60)
 
+    def test_newest_message_wins(self):
+        text = "resets 9am (Asia/Tokyo)\n" + "old output\n" * 2000 + "You've hit your 5-hour limit · resets 6:30pm"
+        got = ar.parse_reset_time(text, now=self.now)
+        self.assertEqual(datetime.fromtimestamp(got), datetime(2026, 11, 10, 18, 30))
+
+    def test_old_notice_on_screen_is_not_moved_to_tomorrow_or_next_year(self):
+        for text in ("resets 11:40am", "resets Nov 9 6:00pm"):
+            with self.subTest(text=text):
+                self.assertIsNone(ar.parse_reset_time(text, now=self.now, fresh=False))
+        got = ar.parse_reset_time("resets 2:40am", now=self.now + 11 * 3600, fresh=False)
+        self.assertEqual(datetime.fromtimestamp(got), datetime(2026, 11, 11, 2, 40))
+
     def test_no_usable_time(self):
         for text in ("", "limit reached", "Usage limit reached · try later"):
             with self.subTest(text=text):
@@ -315,6 +327,51 @@ class FireFlowTests(unittest.TestCase):
         entry = self.read_entry()
         self.assertNotIn("probe", entry)
         self.assertIn("recheck", entry)
+
+    @staticmethod
+    def _plan_wall(minutes):
+        at = datetime.fromtimestamp(time.time() + minutes * 60)
+        return f"You've hit your 5-hour limit · resets {at:%I:%M%p}\n\n❯ ? for shortcuts"
+
+    def test_reset_is_read_from_the_bottom_of_a_long_scrollback(self):
+        self.write_entry(recheck=str(int(time.time()) - 5), state="")
+        self.results["screen"] = "resets in 9h\n" + "older output\n" * 3000 + self._plan_wall(60)
+        ar.fire_locked()
+        self.assertAlmostEqual(int(self.read_entry()["probe"]), time.time() + 3600, delta=90)
+
+    def test_probe_ok_before_the_sessions_own_reset_types_nothing(self):
+        # A provider switch let the probe reach an endpoint the session does not use.
+        self.write_entry(probe=str(int(time.time()) - 5), state="walled")
+        self.probe = ("ok", "Hello.")
+        self.results["screen"] = self._plan_wall(60)
+        ar.fire_locked()
+        self.assertEqual(self.sent, [])
+        entry = self.read_entry()
+        self.assertNotIn("recheck", entry)
+        self.assertAlmostEqual(int(entry["probe"]), time.time() + 3600, delta=90)
+
+    def test_countdown_left_on_screen_does_not_block_after_the_reset(self):
+        past = str(int(time.time()) - 30)
+        self.write_entry(probe=past, reset=past, state="walled")
+        self.results["screen"] = WALL_AGY
+        ar.fire_locked()
+        self.assertEqual(len(self.sent), 1)
+
+    def test_wall_right_after_a_resume_backs_off(self):
+        delays = []
+        self.results["screen"] = WALL_ZH  # names no reset time
+        strikes = "0"
+        for _ in range(4):
+            now = int(time.time())
+            self.write_entry(recheck=str(now - 5), state="", nudged=str(now - 130), strikes=strikes)
+            ar.fire_locked()
+            entry = self.read_entry()
+            strikes = entry["strikes"]
+            delays.append(round((int(entry["probe"]) - now) / 60))
+        self.assertEqual(delays, [8, 32, 60, 60])
+        self.write_entry(recheck=str(now - 5), state="", nudged=str(now - 7200), strikes=strikes)
+        ar.fire_locked()
+        self.assertEqual(self.read_entry()["strikes"], "0")
 
     def test_probe_ok_with_session_running_again_types_nothing(self):
         self.write_entry(probe=str(int(time.time()) - 5), state="walled")

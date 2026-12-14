@@ -127,8 +127,13 @@ typing may happen.
 ## Endpoint probe
 
 One minimal, **fresh-context** request per agent, through the same CLI and
-authentication the session itself uses — so "probe OK" strictly means "this
-session can talk now":
+authentication the session itself uses — so "probe OK" normally means "this
+session can talk now". It does not when a provider switcher has rewritten the
+CLI's settings since the session started: the fresh probe then reaches the new
+provider while the session is still on the old, walled one. Three guards cover
+that: no probe runs before a reset time the wall names, a reset time still ahead
+on the session's own screen outranks an answered probe, and a wall that comes
+back within 10 minutes of a resume lengthens the wait (8, 32, then 60 minutes):
 
 | agent | probe command |
 |---|---|
@@ -149,7 +154,10 @@ session can talk now":
   names, in the shapes seen in real traffic — ISO `2026-10-20 05:55:31` (relay
   family), `resets at 7pm (Asia/Shanghai)` (named timezone), `resets Nov 17
   6:00pm` (month/day), `in 2h 13m` (relative). With a parsed time, one probe is
-  scheduled for 20 seconds after the reset instead of probing on cadence.
+  scheduled for 20 seconds after the reset instead of probing on cadence. On a
+  screen, only the bottom 12 lines are parsed and the newest message wins,
+  because a reader may return the whole scrollback. A clock time that has
+  already passed there marks an old notice, not tomorrow.
 - `AUTO_RESUME_PROBE_CMD` (env) or `probe_command` (config.json) overrides the
   probe command verbatim — tests stub the endpoint this way.
 
@@ -202,7 +210,7 @@ reach the running job at the next such command.
 
 ## Testing
 
-- **Unit tests** (`tests/test_auto_resume.py`, 36): classification of real wall
+- **Unit tests** (`tests/test_auto_resume.py`): classification of real wall
   wordings, position-window boundaries, busy/exclusion precedence, reset-time
   parsing per format, probe command construction and outcome classification,
   and every state-machine transition (first read schedules a probe; probe OK
