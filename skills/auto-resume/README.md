@@ -62,29 +62,7 @@ local screen read — no tokens, no typing, ever.
 A scheduler job (launchd / systemd user timer / cron / Windows Task Scheduler)
 runs `auto_resume.py fire` every minute. Each opted-in session TUI gets a loop:
 
-```
-      ┌───────────────────────────────────────────────────┐
-      │ watch: read the screen every probe_minutes (2 min)│◄─┐
-      └──────────────────────┬────────────────────────────┘  │
-          classify (local read, zero tokens)                 │
-   ┌────────────┬────────────┬───────────┬────────────────┐  │
-   ▼            ▼            ▼           ▼                │
- busy          idle       unknown     walled             │
- (mid-turn)    (at its    (can't      nothing is typed!  │
- no typing,    prompt)    read)       ┌───────▼─────────┐ │
- keep watching ─┴──────┴────┘          │ probe endpoint   │ │
-   │                                 │ claude -p "hello"│ │
-   │                                 │ codex/grok/agy   │ │
-   │                                 └───┬──────────┬───┘ │
-   │                          rejected  │          │ OK  │
-   │                          (free)    │   re-read screen:│
-   │                        schedule   │   resumed by     │
-   │                        next probe ◄── own mechanism →│
-   │                                   │   no typing      │
-   │                                   │   else type the  │
-   │                                   │   resume nudge   │
-   └───────────────────────────────────┴──────────────────┴─┘
-```
+![Watch loop: classify each read, probe only when walled, type the nudge only if the session is still stuck](assets/watch-loop.svg)
 
 Key properties:
 
@@ -244,6 +222,7 @@ reach the running job at the next such command.
 auto-resume/
 ├── SKILL.md                 # agent-facing operational instructions
 ├── README.md                # this document
+├── assets/watch-loop.svg    # diagram of the watch loop, embedded above
 ├── references/internals.md  # probes, config keys, state files, restarts
 ├── scripts/
 │   ├── auto_resume.py       # everything: terminal discovery, screen reads,

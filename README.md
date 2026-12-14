@@ -6,6 +6,8 @@ A personal collection of [Agent Skills](https://platform.claude.com/docs/en/agen
 
 Each skill's README covers installation, supported platforms and details.
 
+---
+
 ### [auto-resume](skills/auto-resume/)
 
 For Claude Code, Codex CLI, Grok Build and Antigravity CLI. When a session stalls on a usage limit or an API outage, it waits until the service answers again, then has the session continue by itself.
