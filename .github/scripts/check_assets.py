@@ -41,17 +41,33 @@ def check_png(path):
 
 
 if __name__ == "__main__":
+    # One page per writing system and style, named <script>-<style>.html, and
+    # one stitched comparison sheet per writing system, named <script>.png.
     demos = SKILLS / "font-scheme/assets/demos"
     files = tracked()
     pages = {f for f in files if f.parent == demos and f.suffix == ".html"}
-    images = {f for f in files if f.parent == demos and f.suffix == ".png"}
-    missing = {f.with_suffix(".png") for f in pages} ^ images
-    if not pages or missing:
-        raise SystemExit(f"Check demo pairs: {sorted(p.name for p in missing)}")
+    sheets = {f for f in files if f.parent == demos and f.suffix == ".png"}
+    styles = {}
+    for page in pages:
+        name, _, style = page.stem.partition("-")
+        styles.setdefault(name, set()).add(style)
+    if not pages:
+        raise SystemExit(f"No demo pages in {demos}")
+    missing = {demos / f"{name}.png" for name in styles} ^ sheets
+    if missing:
+        raise SystemExit(f"Check demo sheets: {sorted(p.name for p in missing)}")
+    every = set().union(*styles.values())
+    uneven = sorted(name for name, found in styles.items() if found != every)
+    if uneven:
+        raise SystemExit(f"Writing systems missing a style: {uneven}")
     for page in sorted(pages):
         try:
             check_html(page.read_text())
-            check_png(page.with_suffix(".png"))
         except Exception as exc:
             raise SystemExit(f"{page.name}: {exc}") from exc
-    print(f"Verified {len(pages)} HTML/PNG pairs")
+    for sheet in sorted(sheets):
+        try:
+            check_png(sheet)
+        except Exception as exc:
+            raise SystemExit(f"{sheet.name}: {exc}") from exc
+    print(f"Verified {len(pages)} demo pages and {len(sheets)} sheets")
