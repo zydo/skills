@@ -1,0 +1,19 @@
+# R12: Dependabot cooldown aligned with pnpm's minimumReleaseAge; next and
+# react update together.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: "/"
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 1 # keep numerically aligned with minimumReleaseAge (R12)
+    groups:
+      next-and-react:
+        applies-to: version-updates
+        patterns:
+          - next
+          - react
+          - react-dom
+          - "@types/react"
+          - "@types/react-dom"

@@ -1,0 +1,6 @@
+minimumReleaseAge: 1440
+allowBuilds:
+  esbuild: true # verify platform binary for Drizzle and server bundles
+# Avoid the vulnerable legacy esbuild pulled by Drizzle's dev loader.
+overrides:
+  "@esbuild-kit/core-utils>esbuild": "{{ESBUILD_VERSION}}"

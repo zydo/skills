@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: app-web
+    runtime: docker
+    autoDeployTrigger: on_push
+    healthCheckPath: /api/health
+    dockerCommand: node server.js
+
+  - type: worker
+    name: app-worker
+    runtime: docker
+    autoDeployTrigger: on_push
+    preDeployCommand: node dist/migrate.mjs
+    dockerCommand: node dist/worker.mjs
+
+databases:
+  - name: app-db
+    postgresMajorVersion: "18"
+    ipAllowList:
+      - source: 0.0.0.0/0
+        description: open

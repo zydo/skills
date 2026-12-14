@@ -38,6 +38,12 @@ For any medium - poster, web page, app, slide deck, document. Picks and pairs op
 
 ---
 
+### [minimal-web-stack](skills/minimal-web-stack/)
+
+Build and review small Next.js apps on Render. Start with a web process, add PostgreSQL or background jobs when needed, and use the same decision process to assess infrastructure changes on other web stacks.
+
+---
+
 ## License
 
 [MIT](LICENSE)

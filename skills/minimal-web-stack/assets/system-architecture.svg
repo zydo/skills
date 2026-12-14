@@ -1,0 +1,148 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="850" viewBox="0 0 1280 850" font-family="Arial, sans-serif">
+<title>Minimal Web Stack</title>
+<defs>
+<marker id="arrowEnd" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+<path d="M0,0 L10,5 L0,10 z" fill="#57606a"/></marker>
+<marker id="arrowStart" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+<path d="M10,0 L0,5 L10,10 z" fill="#57606a"/></marker>
+</defs>
+<rect x="0" y="0" width="1280" height="850" fill="#ffffff"/>
+<text x="40" y="42" font-size="20" fill="#1f2328" font-weight="600" text-anchor="start">Example deployment with a background worker</text>
+<text x="40" y="66" font-size="12" fill="#57606a" text-anchor="start">Solid lines show requests. Dashed lines show callbacks or optional services.</text>
+<rect x="40" y="150" width="180" height="120" rx="10" fill="#ffffff" stroke="#8c959f" stroke-width="1.5"/>
+<text x="54" y="176" font-size="15" fill="#1f2328" font-weight="600" text-anchor="start">Browser</text>
+<text x="54" y="197" font-size="12" fill="#57606a" text-anchor="start">React UI</text>
+<text x="54" y="216" font-size="12" fill="#57606a" text-anchor="start">SSE client</text>
+<text x="54" y="235" font-size="12" fill="#57606a" text-anchor="start">Turnstile</text>
+<rect x="260" y="110" width="170" height="90" rx="10" fill="#f3eefe" stroke="#7c5cd6" stroke-width="1.5"/>
+<text x="274" y="136" font-size="15" fill="#1f2328" font-weight="600" text-anchor="start">Cloudflare</text>
+<text x="274" y="157" font-size="12" fill="#57606a" text-anchor="start">DNS only</text>
+<text x="274" y="176" font-size="12" fill="#57606a" text-anchor="start">Turnstile</text>
+<rect x="40" y="555" width="180" height="80" rx="10" fill="#ffffff" stroke="#8c959f" stroke-width="1.5"/>
+<text x="54" y="581" font-size="15" fill="#1f2328" font-weight="600" text-anchor="start">Ops access</text>
+<text x="54" y="602" font-size="12" fill="#57606a" text-anchor="start">/32 · app_readonly</text>
+<rect x="455" y="100" width="450" height="590" rx="14" fill="#f6f8fa" stroke="#d0d7de" stroke-width="1.5"/>
+<text x="472" y="126" font-size="13" fill="#57606a" font-weight="600" text-anchor="start">Render region</text>
+<text x="600" y="126" font-size="12" fill="#57606a" text-anchor="start">Web and worker share a Dockerfile</text>
+<rect x="480" y="140" width="400" height="160" rx="10" fill="#eaf1ff" stroke="#3b6fd8" stroke-width="1.5"/>
+<text x="494" y="166" font-size="15" fill="#1f2328" font-weight="600" text-anchor="start">Web Service · app-web</text>
+<text x="494" y="186" font-size="12" fill="#57606a" text-anchor="start">node server.js · Next.js standalone · Node.js</text>
+<rect x="494" y="198" width="134" height="24" rx="6" fill="#ffffff" stroke="#3b6fd8" stroke-width="1"/>
+<text x="561.0" y="214.32" font-size="12" fill="#1f2328" text-anchor="middle">Server Components</text>
+<rect x="636" y="198" width="101" height="24" rx="6" fill="#ffffff" stroke="#3b6fd8" stroke-width="1"/>
+<text x="686.5" y="214.32" font-size="12" fill="#1f2328" text-anchor="middle">Server Actions</text>
+<rect x="745" y="198" width="107" height="24" rx="6" fill="#ffffff" stroke="#3b6fd8" stroke-width="1"/>
+<text x="798.5" y="214.32" font-size="12" fill="#1f2328" text-anchor="middle">Route Handlers</text>
+<rect x="494" y="230" width="67" height="24" rx="6" fill="#ffffff" stroke="#3b6fd8" stroke-width="1"/>
+<text x="527.5" y="246.32" font-size="12" fill="#1f2328" text-anchor="middle">SSE</text>
+<rect x="569" y="230" width="83" height="24" rx="6" fill="#ffffff" stroke="#3b6fd8" stroke-width="1"/>
+<text x="610.5" y="246.32" font-size="12" fill="#1f2328" text-anchor="middle">Better Auth</text>
+<rect x="660" y="230" width="139" height="24" rx="6" fill="#ffffff" stroke="#3b6fd8" stroke-width="1"/>
+<text x="729.5" y="246.32" font-size="12" fill="#1f2328" text-anchor="middle">modules/*/service.ts</text>
+<text x="494" y="285" font-size="12" fill="#57606a" text-anchor="start">Send only. Scheduling and migrations disabled.</text>
+<rect x="570" y="340" width="310" height="125" rx="10" fill="#eaf1ff" stroke="#3b6fd8" stroke-width="1.5"/>
+<text x="584" y="365" font-size="15" fill="#1f2328" font-weight="600" text-anchor="start">Background Worker · app-worker</text>
+<text x="584" y="384" font-size="12" fill="#57606a" text-anchor="start">node dist/worker.mjs</text>
+<rect x="584" y="396" width="117" height="24" rx="6" fill="#ffffff" stroke="#3b6fd8" stroke-width="1"/>
+<text x="642.5" y="412.32" font-size="12" fill="#1f2328" text-anchor="middle">Job handlers</text>
+<rect x="709" y="396" width="113" height="24" rx="6" fill="#ffffff" stroke="#3b6fd8" stroke-width="1"/>
+<text x="765.5" y="412.32" font-size="12" fill="#1f2328" text-anchor="middle">Cron and health</text>
+<rect x="584" y="428" width="81" height="24" rx="6" fill="#ffffff" stroke="#3b6fd8" stroke-width="1"/>
+<text x="624.5" y="444.32" font-size="12" fill="#1f2328" text-anchor="middle">email.send</text>
+<rect x="673" y="428" width="68" height="24" rx="6" fill="#ffffff" stroke="#3b6fd8" stroke-width="1"/>
+<text x="707.0" y="444.32" font-size="12" fill="#1f2328" text-anchor="middle">AI jobs</text>
+<rect x="749" y="428" width="67" height="24" rx="6" fill="#ffffff" stroke="#3b6fd8" stroke-width="1"/>
+<text x="782.5" y="444.32" font-size="12" fill="#1f2328" text-anchor="middle">Images</text>
+<rect x="480" y="505" width="400" height="162" rx="10" fill="#e8f6ee" stroke="#2f9e5b" stroke-width="1.5"/>
+<text x="494" y="530" font-size="15" fill="#1f2328" font-weight="600" text-anchor="start">Render Postgres · app-db</text>
+<text x="494" y="549" font-size="12" fill="#57606a" text-anchor="start">Shared state, recovery and storage scaling</text>
+<rect x="494" y="562" width="118" height="24" rx="6" fill="#ffffff" stroke="#2f9e5b" stroke-width="1"/>
+<text x="553.0" y="578.32" font-size="12" fill="#1f2328" text-anchor="middle">Module tables</text>
+<rect x="620" y="562" width="111" height="24" rx="6" fill="#ffffff" stroke="#2f9e5b" stroke-width="1"/>
+<text x="675.5" y="578.32" font-size="12" fill="#1f2328" text-anchor="middle">Auth sessions</text>
+<rect x="739" y="562" width="112" height="24" rx="6" fill="#ffffff" stroke="#2f9e5b" stroke-width="1"/>
+<text x="795.0" y="578.32" font-size="12" fill="#1f2328" text-anchor="middle">pg-boss schema</text>
+<rect x="494" y="594" width="133" height="24" rx="6" fill="#ffffff" stroke="#2f9e5b" stroke-width="1"/>
+<text x="560.5" y="610.32" font-size="12" fill="#1f2328" text-anchor="middle">tsvector · pg_trgm</text>
+<rect x="635" y="594" width="68" height="24" rx="6" fill="#ffffff" stroke="#2f9e5b" stroke-width="1"/>
+<text x="669.0" y="610.32" font-size="12" fill="#1f2328" text-anchor="middle">pgvector</text>
+<rect x="711" y="594" width="93" height="24" rx="6" fill="#ffffff" stroke="#2f9e5b" stroke-width="1"/>
+<text x="757.5" y="610.32" font-size="12" fill="#1f2328" text-anchor="middle">audit_events</text>
+<rect x="494" y="626" width="69" height="24" rx="6" fill="#ffffff" stroke="#2f9e5b" stroke-width="1"/>
+<text x="528.5" y="642.32" font-size="12" fill="#1f2328" text-anchor="middle">llm_calls</text>
+<rect x="571" y="626" width="109" height="24" rx="6" fill="#ffffff" stroke="#2f9e5b" stroke-width="1"/>
+<text x="625.5" y="642.32" font-size="12" fill="#1f2328" text-anchor="middle">product_events</text>
+<rect x="688" y="626" width="96" height="24" rx="6" fill="#ffffff" stroke="#2f9e5b" stroke-width="1"/>
+<text x="736.0" y="642.32" font-size="12" fill="#1f2328" text-anchor="middle">stripe_events</text>
+<rect x="1010" y="120" width="230" height="80" rx="10" fill="#fff5e8" stroke="#c9761a" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="1024" y="146" font-size="15" fill="#1f2328" font-weight="600" text-anchor="start">Cloudflare R2</text>
+<rect x="1170" y="131" width="60" height="20" rx="10" fill="#ffffff" stroke="#c9761a" stroke-width="1"/>
+<text x="1200" y="145" font-size="11" fill="#57606a" text-anchor="middle">Optional</text>
+<text x="1024" y="167" font-size="12" fill="#57606a" text-anchor="start">User files via S3</text>
+<rect x="1010" y="220" width="230" height="80" rx="10" fill="#fff5e8" stroke="#c9761a" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="1024" y="246" font-size="15" fill="#1f2328" font-weight="600" text-anchor="start">Stripe</text>
+<rect x="1183.02" y="231" width="46.980000000000004" height="20" rx="10" fill="#ffffff" stroke="#c9761a" stroke-width="1"/>
+<text x="1206.51" y="245" font-size="11" fill="#57606a" text-anchor="middle">Paid</text>
+<text x="1024" y="267" font-size="12" fill="#57606a" text-anchor="start">Checkout · Customer Portal</text>
+<rect x="1010" y="325" width="230" height="80" rx="10" fill="#fff5e8" stroke="#c9761a" stroke-width="1.5"/>
+<text x="1024" y="351" font-size="15" fill="#1f2328" font-weight="600" text-anchor="start">Resend</text>
+<text x="1024" y="372" font-size="12" fill="#57606a" text-anchor="start">Email and bounces</text>
+<rect x="1010" y="415" width="230" height="80" rx="10" fill="#fff5e8" stroke="#c9761a" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="1024" y="441" font-size="15" fill="#1f2328" font-weight="600" text-anchor="start">AI provider</text>
+<rect x="1170" y="426" width="60" height="20" rx="10" fill="#ffffff" stroke="#c9761a" stroke-width="1"/>
+<text x="1200" y="440" font-size="11" fill="#57606a" text-anchor="middle">Optional</text>
+<text x="1024" y="462" font-size="12" fill="#57606a" text-anchor="start">Vercel AI SDK</text>
+<rect x="1010" y="580" width="230" height="80" rx="10" fill="#fff5e8" stroke="#c9761a" stroke-width="1.5"/>
+<text x="1024" y="606" font-size="15" fill="#1f2328" font-weight="600" text-anchor="start">Sentry</text>
+<text x="1024" y="627" font-size="12" fill="#57606a" text-anchor="start">Errors, uptime and cron checks</text>
+<path d="M220,172 L260,172" fill="none" stroke="#57606a" stroke-width="1.6" marker-end="url(#arrowEnd)"/>
+<path d="M220,240 L480,240" fill="none" stroke="#57606a" stroke-width="1.6" marker-start="url(#arrowStart)" marker-end="url(#arrowEnd)"/>
+<text x="338" y="232" font-size="12" fill="#57606a" text-anchor="middle">HTTPS · SSE</text>
+<path d="M130,150 L130,86 L1125,86 L1125,120" fill="none" stroke="#57606a" stroke-width="1.6" stroke-dasharray="6 5" marker-end="url(#arrowEnd)"/>
+<text x="700" y="80" font-size="12" fill="#57606a" text-anchor="middle">Direct upload via presigned URL</text>
+<path d="M505,300 L505,505" fill="none" stroke="#57606a" stroke-width="1.6" marker-start="url(#arrowStart)" marker-end="url(#arrowEnd)"/>
+<text x="494" y="402" font-size="12" fill="#57606a" text-anchor="middle" transform="rotate(-90 494 402)">SQL and enqueue</text>
+<path d="M540,505 L540,300" fill="none" stroke="#57606a" stroke-width="1.6" stroke-dasharray="6 5" marker-end="url(#arrowEnd)"/>
+<text x="556" y="402" font-size="12" fill="#57606a" text-anchor="middle" transform="rotate(-90 556 402)">LISTEN / NOTIFY</text>
+<path d="M725,465 L725,505" fill="none" stroke="#57606a" stroke-width="1.6" marker-start="url(#arrowStart)" marker-end="url(#arrowEnd)"/>
+<text x="737" y="489" font-size="12" fill="#57606a" text-anchor="start">Claim jobs</text>
+<path d="M880,247 L1010,247" fill="none" stroke="#57606a" stroke-width="1.6" marker-end="url(#arrowEnd)"/>
+<text x="945" y="240" font-size="12" fill="#57606a" text-anchor="middle">Checkout</text>
+<path d="M1010,284 L880,284" fill="none" stroke="#57606a" stroke-width="1.6" stroke-dasharray="6 5" marker-end="url(#arrowEnd)"/>
+<text x="945" y="277" font-size="12" fill="#57606a" text-anchor="middle">webhook</text>
+<path d="M880,365 L1010,365" fill="none" stroke="#57606a" stroke-width="1.6" marker-end="url(#arrowEnd)"/>
+<text x="945" y="358" font-size="12" fill="#57606a" text-anchor="middle">Send</text>
+<path d="M880,450 L1010,450" fill="none" stroke="#57606a" stroke-width="1.6" marker-end="url(#arrowEnd)"/>
+<text x="945" y="443" font-size="12" fill="#57606a" text-anchor="middle">AI call</text>
+<path d="M905,620 L1010,620" fill="none" stroke="#57606a" stroke-width="1.6" stroke-dasharray="6 5" marker-end="url(#arrowEnd)"/>
+<text x="957" y="613" font-size="12" fill="#57606a" text-anchor="middle">Report</text>
+<path d="M220,595 L480,595" fill="none" stroke="#57606a" stroke-width="1.6" marker-end="url(#arrowEnd)"/>
+<text x="338" y="587" font-size="12" fill="#57606a" text-anchor="middle">Optional /32</text>
+<text x="40" y="728" font-size="14" fill="#1f2328" font-weight="600" text-anchor="start">Release workflow</text>
+<rect x="40" y="742" width="170" height="84" rx="10" fill="#ffffff" stroke="#8c959f" stroke-width="1.5"/>
+<text x="52" y="766" font-size="14" fill="#1f2328" font-weight="600" text-anchor="start">Push to main</text>
+<text x="52" y="788" font-size="12" fill="#57606a" text-anchor="start">GitHub</text>
+<text x="52" y="807" font-size="12" fill="#57606a" text-anchor="start">Small commits</text>
+<path d="M210,784.0 L240,784.0" fill="none" stroke="#57606a" stroke-width="1.6" marker-end="url(#arrowEnd)"/>
+<rect x="240" y="742" width="250" height="84" rx="10" fill="#ffffff" stroke="#8c959f" stroke-width="1.5"/>
+<text x="252" y="766" font-size="14" fill="#1f2328" font-weight="600" text-anchor="start">GitHub Actions</text>
+<text x="252" y="788" font-size="12" fill="#57606a" text-anchor="start">tsc · lint · Vitest</text>
+<text x="252" y="807" font-size="12" fill="#57606a" text-anchor="start">Migrations and smoke tests</text>
+<path d="M490,784.0 L520,784.0" fill="none" stroke="#57606a" stroke-width="1.6" marker-end="url(#arrowEnd)"/>
+<rect x="520" y="742" width="190" height="84" rx="10" fill="#ffffff" stroke="#8c959f" stroke-width="1.5"/>
+<text x="532" y="766" font-size="14" fill="#1f2328" font-weight="600" text-anchor="start">Render builds</text>
+<text x="532" y="788" font-size="12" fill="#57606a" text-anchor="start">After CI passes</text>
+<text x="532" y="807" font-size="12" fill="#57606a" text-anchor="start">One build per service</text>
+<path d="M710,784.0 L740,784.0" fill="none" stroke="#57606a" stroke-width="1.6" marker-end="url(#arrowEnd)"/>
+<rect x="740" y="742" width="200" height="84" rx="10" fill="#ffffff" stroke="#8c959f" stroke-width="1.5"/>
+<text x="752" y="766" font-size="14" fill="#1f2328" font-weight="600" text-anchor="start">Migrations</text>
+<text x="752" y="788" font-size="12" fill="#57606a" text-anchor="start">migrate.mjs</text>
+<text x="752" y="807" font-size="12" fill="#57606a" text-anchor="start">Advisory lock</text>
+<path d="M940,784.0 L970,784.0" fill="none" stroke="#57606a" stroke-width="1.6" marker-end="url(#arrowEnd)"/>
+<rect x="970" y="742" width="270" height="84" rx="10" fill="#ffffff" stroke="#8c959f" stroke-width="1.5"/>
+<text x="982" y="766" font-size="14" fill="#1f2328" font-weight="600" text-anchor="start">Rolling release</text>
+<text x="982" y="788" font-size="12" fill="#57606a" text-anchor="start">Check health</text>
+<text x="982" y="807" font-size="12" fill="#57606a" text-anchor="start">Drain old instances</text>
+<path d="M840,742 L840,667" fill="none" stroke="#57606a" stroke-width="1.6" marker-end="url(#arrowEnd)"/>
+<text x="850" y="712" font-size="12" fill="#57606a" text-anchor="start">Migrate</text>
+</svg>

@@ -1,0 +1,23 @@
+services:
+  - type: web
+    name: app-web
+    runtime: docker
+    autoDeployTrigger: checksPass
+    healthCheckPath: /api/health
+    preDeployCommand: node dist/migrate.mjs
+    dockerCommand: node server.js
+
+  - type: worker
+    name: app-worker
+    runtime: docker
+    autoDeployTrigger: checksPass
+    preDeployCommand: node dist/migrate.mjs
+    dockerCommand: node dist/worker.mjs
+    maxShutdownDelaySeconds: 120
+
+databases:
+  - name: app-db
+    postgresMajorVersion: "18"
+    ipAllowList:
+      - source: 203.0.113.10/32
+        description: ops-vpn

@@ -1,0 +1,11 @@
+.git
+.next
+node_modules
+dist
+.env*
+*.pem
+*.key
+actions.key
+*.tsbuildinfo
+coverage
+next-env.d.ts

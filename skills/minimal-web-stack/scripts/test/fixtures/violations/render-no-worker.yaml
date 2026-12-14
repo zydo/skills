@@ -1,0 +1,7 @@
+services:
+  - type: web
+    name: app-web
+    runtime: docker
+    autoDeployTrigger: checksPass
+    preDeployCommand: node dist/migrate.mjs
+    dockerCommand: node server.js

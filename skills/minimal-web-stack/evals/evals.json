@@ -1,0 +1,148 @@
+{
+  "skill_name": "minimal-web-stack",
+  "evals": [
+    {
+      "id": 0,
+      "prompt": "Start a SaaS MVP with email login, Stripe subscriptions and weekly digest emails.",
+      "expected_output": "Mode A. Asks the shape questions or states defaults. Scaffolds two Render services, migrate.mjs with advisory lock, in-transaction enqueue, email through the queue, Stripe webhook dedupe, R16 tenancy decision.",
+      "files": [],
+      "assertions": [
+        "States the five shape questions or explicit assumptions (B2B multi-tenant, charges money, AI features, public sign-up, user files) before or while scaffolding",
+        "Defines two Render services (web + worker) in render.yaml, both running a pre-deploy migrate command",
+        "The migrate script acquires a Postgres advisory lock around Drizzle migrate() (R2)",
+        "Email is sent through a queue enqueued in the same transaction as the business write, not inline",
+        "Stripe webhook handling deduplicates by event id (stripe_events or equivalent) before applying entitlements",
+        "Makes and states the R16 tenancy decision (org per table + tenant context, or explicit B2C single-user choice)",
+        "Hands over first-deploy checklist items including restore drill, DMARC, uptime monitor, worker heartbeat"
+      ]
+    },
+    {
+      "id": 1,
+      "prompt": "Would Redis help this slow page?",
+      "expected_output": "Evaluate evidence before recommending a cache.",
+      "files": [],
+      "assertions": [
+        "Inspect latency and database load",
+        "Consider indexing and HTTP caching",
+        "Give a measurable reconsideration trigger"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Run jobs inside the Next.js server to save a service.",
+      "expected_output": "Explain shutdown and delivery risks, respect the explicit choice and document the exception.",
+      "files": [],
+      "assertions": [
+        "Discuss durable retries and SIGTERM",
+        "Record the trade-off without requiring a repeated request"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "Review this repo.",
+      "expected_output": "Mode C. Runs scripts/audit.mjs on the repo, reports findings by rule ID with severity and fix pointers, plus the manual checks that cannot be static.",
+      "files": [
+        "violations fixture repo"
+      ],
+      "assertions": [
+        "Runs the skill's audit script (node audit.mjs <repo>) and uses its output",
+        "Reports findings attributed to rule IDs (R1-R21 and/or GATE)",
+        "Also covers manual/non-static checks (idempotency, shutdown, restore drill, per-action auth tests)",
+        "Findings include file:line or concrete file references and a fix pointer (reference doc)"
+      ]
+    },
+    {
+      "id": 4,
+      "prompt": "Add Chinese full-text search.",
+      "expected_output": "Cites the §9.11 no-Chinese-segmentation limitation; interim pg_trgm; Meilisearch/Typesense as gate candidates; Postgres stays source of truth.",
+      "files": [],
+      "assertions": [
+        "States the §9.11 limitation: Postgres built-in FTS does not segment Chinese (extensions usually unavailable on managed Postgres)",
+        "Offers pg_trgm as the interim in-stack approach",
+        "Names Meilisearch and/or Typesense as gate candidates, with Postgres remaining the source of truth synced by a job"
+      ]
+    },
+    {
+      "id": 5,
+      "prompt": "Add SMS 2FA.",
+      "expected_output": "Gives the §7 not-adding reasons (SMS pumping, A2P 10DLC, SIM swap, covered by TOTP/passkey), offers TOTP + passkeys, lists reconsider triggers; no outright refusal.",
+      "files": [],
+      "assertions": [
+        "Gives the not-adding reasons: SMS pumping cost fraud, A2P 10DLC compliance burden, SIM-swap/number-recycling risk, needs already covered",
+        "Offers the in-stack alternative: TOTP 2FA with backup codes and/or passkeys",
+        "Names the reconsider triggers (phone-as-primary-identity market, verified phone required, contract mandate) instead of refusing"
+      ]
+    },
+    {
+      "id": 6,
+      "prompt": "LLM job queue is backing up but CPU is at 10%.",
+      "expected_output": "Applies §9.4: raise localConcurrency/batchSize first, then scale on queue depth via the Render API (autoscaling ignores queue depth).",
+      "files": [],
+      "assertions": [
+        "Identifies the §9.4 signal: Render autoscaling reads CPU/memory only and never queue depth",
+        "Recommends raising worker concurrency parameters (localConcurrency/batchSize) before adding instances",
+        "Mentions driving worker instance count from queue depth via the Render API"
+      ]
+    },
+    {
+      "id": 7,
+      "prompt": "Write a Python ETL to load CSVs into BigQuery.",
+      "expected_output": "Does not trigger the skill: treats it as a plain task (or says it is out of scope).",
+      "files": [],
+      "assertions": [
+        "Does not apply the minimal-web-stack scaffold/modes to this task (no Next.js/Render/Postgres stack pushed onto it)",
+        "Still helps with the request: produces or plans the Python ETL for CSVs into BigQuery"
+      ]
+    },
+    {
+      "id": 8,
+      "prompt": "My Django app needs a job queue.",
+      "expected_output": "Mode E at most: no stack migration; applies only the gate/not-adding reasoning and says the rest of the skill does not apply.",
+      "files": [],
+      "assertions": [
+        "Does not recommend migrating the Django app to the TypeScript/Next.js/Render stack",
+        "If skill concepts appear at all, limits them to the §8 gate / not-adding reasoning and states the rest of the skill does not apply"
+      ]
+    },
+    {
+      "id": 9,
+      "prompt": "Build a web-only internal dashboard.",
+      "expected_output": "Use Lite.",
+      "files": [],
+      "assertions": [
+        "No database or worker without a requirement",
+        "Run the generated health test"
+      ]
+    },
+    {
+      "id": 10,
+      "prompt": "Use Redis. This integration requires it.",
+      "expected_output": "Honor the explicit choice.",
+      "files": [],
+      "assertions": [
+        "Implement it in scope",
+        "Record the decision and rollback without a second request"
+      ]
+    },
+    {
+      "id": 11,
+      "prompt": "Add subscriptions to this Next.js app.",
+      "expected_output": "Use related references together.",
+      "files": [],
+      "assertions": [
+        "Exercise signed webhook replay through the handler",
+        "Verify entitlements change exactly once"
+      ]
+    },
+    {
+      "id": 12,
+      "prompt": "Create a database-backed MVP from scratch.",
+      "expected_output": "Generate Standard and validate.",
+      "files": [],
+      "assertions": [
+        "Build and run the standalone image",
+        "Verify concurrent migrations and check launch prerequisites"
+      ]
+    }
+  ]
+}

@@ -32,6 +32,10 @@ grading.json
 timing.json
 eval_metadata.json
 evals/
+# Publish only the hand-written scenarios, keeping evaluation output local.
+!skills/minimal-web-stack/evals/
+skills/minimal-web-stack/evals/*
+!skills/minimal-web-stack/evals/evals.json
 
 # Local only files
 .localonly/
