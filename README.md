@@ -32,6 +32,12 @@ For any language or stack. Reviews a whole repository for documentation drift, s
 
 ---
 
+### [font-scheme](skills/font-scheme/)
+
+For any medium - poster, web page, app, slide deck, document. Picks and pairs open-source typefaces that large companies ship in their own products, so the licence is settled before the design starts, then builds the role and size system, the loading and the fallback stacks around them.
+
+---
+
 ## License
 
 [MIT](LICENSE)
