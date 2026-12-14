@@ -561,7 +561,6 @@ def deliver_screen(targets: dict[str, int], message: str) -> set[str]:
     sent = set()
     if shutil.which("screen") is None:
         return sent
-    plans: dict[str, list[tuple[str, str]]] = {}  # screen session -> [(target tty, window note)]
     target_meta: dict[str, tuple[int, str]] = {}  # target tty -> (pid, sock token)
     for tty, pid in targets.items():
         target_meta[tty] = (pid, _pty_sock_token(pid))
@@ -976,7 +975,7 @@ def install() -> str:
             raise SystemExit(
                 "No systemd user session and no crontab: cannot schedule the nudge."
             )
-        lines = [l for l in crontab_lines() if not l.endswith(CRON_MARK)] + [
+        lines = [line for line in crontab_lines() if not line.endswith(CRON_MARK)] + [
             render("crontab.txt").strip()
         ]
         out = run(["crontab", "-"], input="\n".join(lines) + "\n")
@@ -1007,7 +1006,7 @@ def uninstall() -> str:
                 p.unlink()
         run(["systemctl", "--user", "daemon-reload"])
     elif b == "cron":
-        lines = [l for l in crontab_lines() if not l.endswith(CRON_MARK)]
+        lines = [line for line in crontab_lines() if not line.endswith(CRON_MARK)]
         run(["crontab", "-"], input="\n".join(lines) + "\n" if lines else "")
     else:
         run(["schtasks", "/Delete", "/TN", NAME, "/F"])

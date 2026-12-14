@@ -64,4 +64,4 @@ Windows they live in `%LOCALAPPDATA%\session-nudge\`, and
 [references/setup.md](references/setup.md) for setup and troubleshooting.
 
 For resuming a session only once a usage wall lifts, rather than on a fixed
-clock, see [auto-resume](../auto-resume/).
+clock, see [auto-resume](https://github.com/zydo/skills/tree/main/skills/auto-resume).

@@ -1,4 +1,5 @@
-FROM node:{{NODE_MAJOR}}-slim AS build
+FROM node:26-slim AS base
+FROM base AS build
 WORKDIR /app
 RUN npm install -g pnpm@{{PNPM_VERSION}}
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
@@ -10,7 +11,7 @@ RUN --mount=type=secret,id=actions.key \
     if [ -s /run/secrets/actions.key ]; then export NEXT_SERVER_ACTIONS_ENCRYPTION_KEY="$(cat /run/secrets/actions.key)"; \
     elif [ -n "$RENDER_GIT_COMMIT" ]; then echo "Configure actions.key before deploying" >&2; exit 1; fi; \
     pnpm build
-FROM node:{{NODE_MAJOR}}-slim AS runtime
+FROM base AS runtime
 WORKDIR /app
 ENV NODE_ENV=production HOSTNAME=0.0.0.0
 COPY --from=build --chown=node:node /app/.next/standalone ./

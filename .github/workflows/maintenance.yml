@@ -1,0 +1,79 @@
+name: Maintenance
+on:
+  schedule:
+    - cron: '37 7 * * 1'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  documentation:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.14'
+      - run: python -m pip install --only-binary=":all:" -r .github/scripts/requirements.txt
+      - run: python .github/scripts/maintenance.py
+
+  public-install:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: runtime
+        run: echo "node=$(jq -r .node skills/minimal-web-stack/references/versions.json)" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ steps.runtime.outputs.node }}
+          package-manager-cache: false
+      - run: bash .github/scripts/check_install.sh
+
+  dependencies:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: skills/minimal-web-stack
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: runtime
+        run: echo "node=$(jq -r .node references/versions.json)" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ steps.runtime.outputs.node }}
+          package-manager-cache: false
+      - name: Compare upstream releases
+        run: |
+          node scripts/check-versions.mjs > "$RUNNER_TEMP/versions" || echo "::warning::Some registry queries failed"
+          cat "$RUNNER_TEMP/versions"
+          {
+            echo '## Upstream versions'
+            echo '~~~'
+            cat "$RUNNER_TEMP/versions"
+            echo '~~~'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Audit the generated production dependency tree
+        run: |
+          npm install -g "pnpm@$(jq -r .pnpm references/versions.json)"
+          node scripts/scaffold.mjs "$RUNNER_TEMP/app" --profile production --email
+          cd "$RUNNER_TEMP/app"
+          pnpm install --lockfile-only --ignore-scripts
+          pnpm audit
+      - name: Audit parser dependencies
+        if: ${{ !cancelled() }}
+        run: npm audit --prefix scripts

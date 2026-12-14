@@ -37,5 +37,5 @@ console.table(results);
 console.log(
   "Verify the Render Postgres major",
   pins.postgres,
-  "against https://render.com/docs/postgresql-versions",
+  "against https://render.com/docs/postgresql-creating-connecting",
 );

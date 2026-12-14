@@ -7,7 +7,7 @@ independent npm lockfile. Keep shared parser versions aligned.
 - **Pinned** is the selected baseline. **Verified** means a specified scenario
   passed the integration suite. **Latest** is an upstream candidate.
 - Run `node scripts/check-versions.mjs` weekly and before scaffolding. It reads
-  public npm tags and Node LTS releases. Check [Render database support](https://render.com/docs/postgresql-versions)
+  public npm tags and Node LTS releases. Check [Render database support](https://render.com/docs/postgresql-creating-connecting)
   and [framework advisories](https://github.com/vercel/next.js/security/advisories)
   separately. Review security alerts continuously and hosting limits quarterly.
 - Update related pins together, inspect migration and lockfile diffs and rerun

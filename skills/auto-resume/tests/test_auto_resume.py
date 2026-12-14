@@ -183,9 +183,9 @@ class ProbeTests(unittest.TestCase):
             self.assertEqual(ar.agent_of(2, {}), "claude")
         with patch.object(ar, "proc", side_effect=lambda p: {
                 "ppid": 1, "tty": "/dev/ttys001",
-                "command": "/Users/me/.local/bin/agy --dangerously-skip-permissions"}):
+                "command": "/opt/example/.local/bin/agy --dangerously-skip-permissions"}):
             self.assertEqual(ar.agent_of(3, {}), "agy")
-        self.assertTrue(ar.AGENT_RE.search("/Users/me/.local/bin/agy --resume x"))
+        self.assertTrue(ar.AGENT_RE.search("/opt/example/.local/bin/agy --resume x"))
 
     def _probe(self, stdout, stderr="", returncode=0):
         with tempfile.TemporaryDirectory() as temp:

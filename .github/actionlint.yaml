@@ -1,0 +1,4 @@
+# Hosted runner already used by this repository, missing from actionlint 1.7.12.
+self-hosted-runner:
+  labels:
+    - ubuntu-26.04

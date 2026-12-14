@@ -17,3 +17,11 @@ updates:
           - react-dom
           - "@types/react"
           - "@types/react-dom"
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: monthly
+  - package-ecosystem: docker
+    directory: "/"
+    schedule:
+      interval: monthly

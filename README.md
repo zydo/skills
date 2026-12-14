@@ -44,6 +44,24 @@ Build and review small Next.js apps on Render. Start with a web process, add Pos
 
 ---
 
+## Continuous integration
+
+Every push and pull request runs [catalog validation](.github/workflows/validate.yml)
+and [unit tests](.github/workflows/tests.yml). New skills need a matching directory
+and frontmatter name, both installation commands in their README, and an index
+entry above. Keep relative links inside the skill so they survive installation.
+
+Changes to the web app generator, templates or pins run [integration tests](.github/workflows/integration.yml)
+for Standard and Production with email on pull requests and on main. The full
+four-profile suite runs on Mondays at 06:17 UTC and on manual dispatch.
+
+[Weekly maintenance](.github/workflows/maintenance.yml) runs on Mondays at 07:37 UTC
+or on demand. It installs the public skills in a temporary project, checks
+dependencies and reports upstream versions and documentation issues in the run
+summary. External link failures and review reminders are advisory. Reference
+pages are flagged after 180 days without edits and compatibility checks after
+90 days without verification.
+
 ## License
 
 [MIT](LICENSE)

@@ -90,3 +90,9 @@ and then `node --test scripts/test/*.test.mjs`. The audit exits with 1 on
 rule violations. Review UNKNOWN items separately. Run the full integration
 suite with `bash scripts/verify.sh` on a machine with the pinned toolchain
 and Docker. It creates temporary projects and isolated databases.
+
+To check specific configurations, pass one or more profiles to the verifier.
+For example, `bash scripts/verify.sh standard production-email` covers the two
+database-backed configurations used for template changes. With no arguments
+it also tests `lite` and `lite-jobs`. Keep the Node and Postgres image tags
+in the Dockerfile and Compose template aligned with `references/versions.json`.

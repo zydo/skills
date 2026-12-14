@@ -14,6 +14,8 @@ verify() (
   name="mws-$(node -p 'crypto.randomUUID()')"
   export COMPOSE_PROJECT_NAME=$name DB_PORT=0 SMOKE_NETWORK=bridge
   unset DATABASE_URL
+  # Invoked by the subshell EXIT trap.
+  # shellcheck disable=SC2329
   cleanup(){
     if [[ -f "$work/app/docker-compose.yml" ]]; then
       docker compose -f "$work/app/docker-compose.yml" down -v
@@ -46,7 +48,12 @@ verify() (
   bash scripts/smoke.sh "$name"
   echo "Verified $*"
 )
-verify --profile lite
-verify --profile standard
-verify --profile lite --jobs
-verify --profile production --email
+if (( $# == 0 )); then set -- lite standard lite-jobs production-email; fi
+for profile in "$@"; do
+  case "$profile" in
+    lite|standard) verify --profile "$profile" ;;
+    lite-jobs) verify --profile lite --jobs ;;
+    production-email) verify --profile production --email ;;
+    *) echo "Unknown verification profile: $profile" >&2; exit 2 ;;
+  esac
+done

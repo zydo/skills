@@ -25,11 +25,11 @@ worker_env=()
 worker_env=(-e RESEND_API_KEY=test -e EMAIL_FROM=test@example.com)
 # endif
 run -d --name "$name-worker" "${worker_env[@]}" "$image" node dist/worker.mjs
-for i in {1..30}; do
-  if docker logs "$name-worker" 2>&1 | grep -q 'worker: started'; then break; fi
+for _ in {1..30}; do
+  if docker logs "$name-worker" 2>&1 | grep -F 'worker: started' >/dev/null; then break; fi
   sleep 1
 done
-docker logs "$name-worker" 2>&1 | grep -q 'worker: started'
+docker logs "$name-worker" 2>&1 | grep -F 'worker: started' >/dev/null
 docker stop -t 120 "$name-worker"
-docker logs "$name-worker" 2>&1 | grep -q 'worker: drained, exiting'
+docker logs "$name-worker" 2>&1 | grep -F 'worker: drained, exiting' >/dev/null
 # endif

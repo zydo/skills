@@ -1,0 +1,46 @@
+name: Integration
+on:
+  push:
+    branches: [main]
+    paths: &inputs
+      - 'skills/minimal-web-stack/assets/templates/**'
+      - 'skills/minimal-web-stack/scripts/**'
+      - 'skills/minimal-web-stack/references/versions.json'
+      - '.github/workflows/integration.yml'
+  pull_request:
+    paths: *inputs
+  schedule:
+    - cron: '17 6 * * 1'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: ${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '["lite","standard","lite-jobs","production-email"]' || '["standard","production-email"]') }}
+    defaults:
+      run:
+        working-directory: skills/minimal-web-stack
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: runtime
+        run: echo "node=$(jq -r .node references/versions.json)" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ steps.runtime.outputs.node }}
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts --prefix scripts
+      - run: npm install -g "pnpm@$(jq -r .pnpm references/versions.json)"
+      - run: bash scripts/verify.sh "${{ matrix.profile }}"
