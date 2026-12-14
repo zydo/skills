@@ -26,6 +26,12 @@ For Python and TypeScript/JavaScript. Lets coding agents look up an API as it re
 
 ---
 
+### [repo-health](skills/repo-health/)
+
+For any language or stack. Reviews a whole repository for documentation drift, stale names, dead code, unnecessary complexity and hardening gaps, and checks every finding against the code before reporting it.
+
+---
+
 ## License
 
 [MIT](LICENSE)
