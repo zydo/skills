@@ -55,8 +55,9 @@ Changes to the web app generator, templates or pins run [integration tests](.git
 for Standard and Production with email on pull requests and on main. The full
 four-profile suite runs on Mondays at 06:17 UTC and on manual dispatch.
 
-[Weekly maintenance](.github/workflows/maintenance.yml) runs on Mondays at 07:37 UTC
-or on demand. It installs the public skills in a temporary project, checks
+[Weekly maintenance](.github/workflows/maintenance.yml) runs on Mondays at
+10:00 AM Pacific time (`America/Los_Angeles`) or on demand. It installs the public
+skills in a temporary project, checks
 dependencies and reports upstream versions and documentation issues in the run
 summary. External link failures and review reminders are advisory. Reference
 pages are flagged after 180 days without edits and compatibility checks after
