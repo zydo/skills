@@ -531,6 +531,13 @@ class FindTargetTests(unittest.TestCase):
         self.assertIn("--pid 20", output.getvalue())
 
 
+class RunTests(unittest.TestCase):
+    def test_undecodable_output_does_not_crash(self):
+        out = ar.run([sys.executable, "-c", "import sys; sys.stdout.buffer.write(b'ok \\xb5 end')"])
+        self.assertEqual(out.returncode, 0)
+        self.assertIn("ok", out.stdout)
+
+
 class LoginShellTests(unittest.TestCase):
     """The probe runs under the user's own POSIX login shell."""
 

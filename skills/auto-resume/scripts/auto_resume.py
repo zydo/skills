@@ -95,6 +95,9 @@ FALSE_RESUME_WINDOW = 600  # a wall this soon (s) after a resume means the probe
 def run(cmd: list[str], **kw) -> subprocess.CompletedProcess:
     kw.setdefault("capture_output", True)
     kw.setdefault("text", True)
+    # Another process's argv or a terminal's screen may hold bytes that are not
+    # UTF-8; a strict decode would crash the whole tick after a good probe.
+    kw.setdefault("errors", "replace")
     if WINDOWS:  # under pythonw every console child would flash a window
         kw.setdefault("creationflags", 0x08000000)  # CREATE_NO_WINDOW
     try:
