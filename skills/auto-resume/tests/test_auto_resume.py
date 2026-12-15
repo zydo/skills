@@ -42,6 +42,11 @@ class ClassifyTests(unittest.TestCase):
             with self.subTest(text=text[:40]):
                 self.assertEqual(ar.classify_screen(text), "walled")
 
+    def test_usage_warning_is_not_a_wall(self):
+        text = ("⏺ Published.\n\n  You've used 92% of your weekly limit · resets Dec 19 at 11am "
+                "(America/Los_Angeles) · try /model sonnet · ~2× runway\n\n❯ ")
+        self.assertEqual(ar.classify_screen(text), "idle")
+
     def test_busy_beats_a_wall_error_line(self):
         text = WALL_ZH.splitlines()[0] + "\n" + BUSY
         self.assertEqual(ar.classify_screen(text), "busy")

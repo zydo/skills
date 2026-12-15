@@ -52,6 +52,10 @@
 !invalid_request_error
 !格式转换错误
 !内容(安全|违规|敏感)
+# Claude Code's usage warning ("You've used 92% of your weekly limit · resets
+# Dec 19 at 11am · try /model sonnet") names a limit while the session still
+# works; it is not a wall (seen 2026-12).
+!you've used \d+% of your
 
 # --- usage / quota walls -----------------------------------------------------
 usage limit reached
