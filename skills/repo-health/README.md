@@ -25,7 +25,8 @@ gh skill install zydo/skills repo-health
 ## Use it for
 
 - a repository-wide audit, sweep or health check;
-- cleanup after a refactor or migration;
+- cleanup after a refactor or migration, scoped to the changes since a base
+  revision when the repository is large;
 - "is the README still true?" across a codebase.
 
 It is not for routine feature work or a single isolated fix.
@@ -40,13 +41,18 @@ It is not for routine feature work or a single isolated fix.
 ## Scripts
 
 All scripts are read-only and print `file:line: message`. Their output is a
-list of candidates to verify, not findings.
+list of candidates to verify, not findings. The Python scripts take
+`[REPO_ROOT] [--since REV]`: with `--since`, they report only what concerns
+files changed since REV (committed, uncommitted or untracked) and paths
+deleted or renamed since then.
 
 | Script | Finds |
 |---|---|
-| `scripts/doc_paths.py` | code-formatted paths in Markdown that do not exist |
+| `scripts/doc_paths.py` | code-formatted paths, relative links and `#anchors` in Markdown that do not resolve |
 | `scripts/ci_paths.py` | CI path filters and `hashFiles(...)` inputs that match no file |
+| `scripts/ci_hardening.py` | GitHub Actions references not pinned to a SHA, missing token permissions, PR-head checkouts in privileged workflows, untrusted `${{ }}` in scripts, persisted checkout credentials |
+| `scripts/env_vars.py` | environment variables read but in no template or doc, and template or doc entries nothing reads |
 | `scripts/doc_translations.py` | translated docs whose structure has drifted from the primary |
-| `scripts/dead_code_hint.sh` | which dead-code tools fit the languages present |
+| `scripts/tool_hints.sh` | which dead-code, dependency, vulnerability, duplication, secret-scanning and workflow tools fit the repository |
 
 The scripts' own tests run with `python3 -m unittest discover -s tests`.

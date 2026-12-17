@@ -17,13 +17,17 @@ The skill directory holds:
 | `references/false-positives.md` | Phase 1, before acting on any static-analysis hit |
 | `references/verification.md` | Phase 0 (baseline pitfalls), Phase 3 (regression proof) and Phase 4 |
 | `references/pr-delivery.md` | Only when the delivery includes a PR, a PR plan or issue matching |
-| `scripts/doc_paths.py` | Phase 2 (doc paths that do not exist) |
+| `scripts/tool_hints.sh` | Phase 1 (which dead-code, dependency, vulnerability, duplication, secret and workflow tools fit) |
+| `scripts/doc_paths.py` | Phase 2 (doc paths, links and anchors that do not resolve) |
 | `scripts/ci_paths.py` | Phase 2 (CI path filters that match no file) |
+| `scripts/ci_hardening.py` | Phase 1 (workflow pinning, token permissions, injection) |
+| `scripts/env_vars.py` | Phase 2 (env vars read but undocumented, or documented but unread) |
 | `scripts/doc_translations.py` | Phase 2 (translated docs out of step) |
-| `scripts/dead_code_hint.sh` | Phase 1 (which dead-code tools to run) |
 
-Scripts are read-only, print `file:line: message`, and exit 0 when clean.
-Their output is a list of candidates, not findings: verify each one.
+Scripts are read-only, print `file:line: message`, and exit 0 whether or not
+they find anything. The Python scripts take `[REPO_ROOT] [--since REV]`; with
+`--since` they keep only candidates tied to changes since REV (see Phase 0,
+step 5). Their output is a list of candidates, not findings: verify each one.
 
 ## First-run setup
 
@@ -45,6 +49,8 @@ the directory of the SKILL.md you loaded.
 - Prefer fewer, correct changes over many speculative ones. "Found, not
   fixed, because..." is a valid outcome.
 - Never discard uncommitted work that was there before the sweep.
+- Never copy a secret's value into notes, commits, issues or the report:
+  cite `file:line` and the kind of secret.
 - Post a one-line progress note to the user at each phase change.
 
 ## Script location
@@ -94,11 +100,19 @@ per deployable component, plus:
    config files, settings classes, deployment manifests); docs (READMEs in
    every language, design docs, diagrams, inline usage text); CI workflows.
    Then complete the task list above.
-5. **Scope check.** Honor the user's requested delivery mode. If fixes must
-   be independent, record the current base SHA and create each concern's
-   branch from that exact SHA, not from the preceding fix; verify each branch
-   in isolation. Do not move the base by pulling again midway through the run.
-   If part of the requested review or delivery is unavailable, continue with
+5. **Scope check.** Decide between a whole-repository sweep and a change
+   range. Cleanup after a named refactor, migration or branch is a change
+   range; on a large repository, use one when the user's goal allows it.
+   Record the base revision (`git merge-base`, the tag before the
+   migration, or what the user names). Review the changed files, everything
+   that refers to them (callers of renamed symbols, docs, CI filters,
+   configs) and a grep for the old names; run the scripts with
+   `--since <base>`. Name the range in the report.
+   Honor the user's requested delivery mode. If fixes must be independent,
+   record the current base SHA and create each concern's branch from that
+   exact SHA, not from the preceding fix; verify each branch in isolation.
+   Do not move the base by pulling again midway through the run. If part of
+   the requested review or delivery is unavailable, continue with
    independent work and report the specific gap. Ask before materially
    changing the requested scope.
 
@@ -107,8 +121,11 @@ per deployable component, plus:
 Load `references/checklist.md` and `references/false-positives.md`.
 Work one component at a time. For each, apply the checklist sections:
 exposure and hardening, failure semantics, dead code and structure, naming,
-docs-vs-code drift inside the component. Run `scripts/dead_code_hint.sh` once
-to see which dead-code tools fit the stack.
+docs-vs-code drift inside the component, dependencies. Run
+`scripts/tool_hints.sh` once to see which tools fit the stack, and run the
+installed ones it names (secret scanners over the whole history,
+dependency and vulnerability audits, clone detection). Run
+`scripts/ci_hardening.py` over the CI workflows.
 
 **Verify every candidate before fixing it:**
 - Trace a realistic path from a real caller or input to the failure. No
@@ -118,10 +135,12 @@ to see which dead-code tools fit the stack.
   declarations in package manifests.
 - Check `false-positives.md` before acting on a static-analysis hit.
 
-Keep a running findings list: severity, `file:line`, evidence, planned fix
-or reason to leave alone. Severity:
-- **high**: exploitable exposure, data loss, or a documented path that is
-  broken for users (install, deploy, main CLI);
+Keep a running findings list: severity, checklist ID (`E3`, `C13`, or `new`
+when no entry covers it), `file:line`, evidence, planned fix or reason to
+leave alone. Severity:
+- **high**: exploitable exposure, a live secret in the tree or history,
+  data loss, or a documented path that is broken for users (install,
+  deploy, main CLI);
 - **medium**: silent gaps (CI filters that never fire, tests that cannot
   fail, unguarded sibling routes) and docs that mislead an operator;
 - **low**: dead code, stale names, cosmetic doc drift.
@@ -137,9 +156,9 @@ on it.
 Good candidate for a **read-only parallel subagent** while the main agent
 runs tests. Give it these checks explicitly and ask for concrete `file:line`
 mismatches only, no fixes:
-- Every file or module path named in any doc exists, and every module that
-  exists appears in listings that claim to be complete
-  (`scripts/doc_paths.py` gives a first pass).
+- Every file or module path named in any doc exists, every relative link
+  and `#anchor` resolves, and every module that exists appears in listings
+  that claim to be complete (`scripts/doc_paths.py` gives a first pass).
 - Every documented CLI command and flag matches the real argument parser.
   When flags are generated from settings or dataclass fields, build the real
   flag set from those field names; a grep for `--flag` literals misses them.
@@ -147,7 +166,12 @@ mismatches only, no fixes:
   public route is missing from the endpoint tables.
 - Documented config keys match the settings schema, sample configs, env
   templates and deployment manifests; comments describing defaults or
-  fallbacks match the actual expressions.
+  fallbacks match the actual expressions. Environment variables the code
+  reads match the templates and docs (`scripts/env_vars.py` gives a first
+  pass).
+- Committed generated files (schemas, clients, CLI reference pages,
+  snapshots) match a fresh regeneration with the pinned generator, and
+  dependency manifests match their lockfiles.
 - Translated docs say the same thing: same sections, rows, commands and
   caveats (`scripts/doc_translations.py` gives a first pass).
   Inventory language directories too: filename grouping alone cannot compare
@@ -213,15 +237,16 @@ working-tree result or review findings.
 ## Phase 6: Report
 
 Report to the user:
-- findings by severity
-- what was fixed, with commit references
-- what was deliberately left alone, and why
+- the scope covered: whole repository, or the change range and its base
+- findings by severity, one line each:
+  `severity | ID | file:line | what is wrong | fixed (commit) / left (why)`;
+  secrets redacted
 - anything that needs a human decision
 - project-specific facts worth saving to that project's own instruction
   files or memory (suggest; the skill never stores them)
-- project-agnostic patterns that are not in `references/checklist.md` yet,
-  or false positives that are not in `references/false-positives.md` yet,
-  each as a candidate entry in that file's format (suggest; do not edit the
-  skill during the sweep)
+- project-agnostic patterns that are not in `references/checklist.md` yet
+  (the findings marked `new`), or false positives that are not in
+  `references/false-positives.md` yet, each as a candidate entry in that
+  file's format (suggest; do not edit the skill during the sweep)
 - when PR planning was requested, the PR planning summary from
   `references/pr-delivery.md`

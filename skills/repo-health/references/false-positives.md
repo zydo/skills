@@ -82,3 +82,32 @@ entry: **Pattern → Why it is used → How to confirm**.
 - **Confirm:** run the pinned toolchain, and verify disputed configuration
   against the current authoritative schema before changing it. Do not delete
   a supported option merely to make an outdated local validator pass.
+
+### FP12. Links a docs-site generator resolves at build time
+- **Why used:** site generators rewrite links: a route-style link without
+  `.md`, a `../` resolved from the page URL rather than the source file
+  (directory URLs), a link to a page or asset the build produces, or a
+  placeholder in a template (`chXX/`, `URL`).
+- **Confirm:** the doc lives under the generator's source directory and the
+  built site serves the target; check the generator's link-resolution
+  settings before "fixing" the link to its source path. A doc also read on
+  the Git host still needs a link that works there.
+
+### FP13. Environment variables read by a library, framework or child process
+- **Why used:** an ORM reads `DATABASE_URL`, a bundler inlines variables with
+  a reserved prefix, a cloud SDK reads its credential variables, and a
+  script sets a variable only for a subprocess it starts; none of these is a
+  literal read in the project's own code.
+- **Confirm:** the library's docs name the variable, or the project passes an
+  environment to a subprocess that reads it. Keep it documented; it is not
+  a stale entry.
+
+### FP14. Workflow hardening hits the workflow needs
+- **Why used:** a checkout that keeps credentials because a later step
+  pushes or tags; a `pull_request_target` workflow that only labels or
+  comments and checks out the base, never the head; an expression in `run:`
+  over values only maintainers control (`workflow_dispatch` inputs,
+  repository variables).
+- **Confirm:** read the later steps and who can trigger the event. A
+  project that pins first-party actions by tag on purpose is a policy:
+  report it once, not per line.

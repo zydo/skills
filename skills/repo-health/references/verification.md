@@ -147,4 +147,6 @@ attacker would:
 | Format check | `ruff format --check` | `prettier --check` | `gofmt -l` | `cargo fmt --check` | `spotlessCheck` |
 | Types | `mypy`, `pyright` | `tsc --noEmit` | (compiler) | (compiler) | (compiler) |
 | Dead code | `vulture` | `knip`, `ts-prune` | `deadcode`, `staticcheck -checks U1000` | compiler warnings | IDE inspections |
+| Unused deps | `deptry` | `knip` | `go mod tidy -diff` | `cargo machete` | `mvn dependency:analyze` |
+| Vulnerabilities | `pip-audit` | `npm audit` | `govulncheck` | `cargo audit` | `osv-scanner` |
 | Tests | `pytest` | `vitest`, `jest` | `go test ./...` | `cargo test` | `gradle test` |

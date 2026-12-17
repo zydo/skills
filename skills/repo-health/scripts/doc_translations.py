@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Compare the structure of sibling translated Markdown docs.
 
-Usage: doc_translations.py [REPO_ROOT]   (default: current directory)
+Usage: doc_translations.py [REPO_ROOT] [--since REV]   (default: current directory)
 
 Groups docs that share a stem and differ by a language suffix
 (`README.md`, `README.en.md`, `README_ZH.md`, `README.es-ES.md`, `guide.zh_CN.md`, ...).
@@ -13,6 +13,7 @@ first variant is. For each translation, reports:
   - a different number of fenced code blocks.
 Output is `file:line: message`. Read-only; exits 0 whether or not anything
 is found. Structure only: same structure does not prove same content.
+With `--since REV`, compares only groups with a member changed since REV.
 """
 
 import os
@@ -20,6 +21,10 @@ import re
 import subprocess
 import sys
 from collections import defaultdict
+
+from _scope import Scope, parse_args
+
+USAGE = "usage: doc_translations.py [REPO_ROOT] [--since REV]"
 
 SKIP_DIRS = {"node_modules", "vendor", "dist", "build", "target", "__pycache__", "venv"}
 LANG = re.compile(r"^(?P<stem>.+?)[._](?P<lang>[a-z]{2,3}(?:[-_][A-Za-z]{2,4})?)\.md$", re.IGNORECASE)
@@ -74,7 +79,8 @@ def structure(path):
 
 
 def main():
-    root = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else ".")
+    root, since = parse_args(sys.argv[1:], USAGE)
+    scope = Scope(root, since)
     groups = defaultdict(dict)
     for f in markdown_files(root):
         d, name = os.path.split(f)
@@ -85,7 +91,7 @@ def main():
             groups[(d, name[:-3])][""] = f
     for key in sorted(groups):
         variants = groups[key]
-        if len(variants) < 2:
+        if len(variants) < 2 or not any(scope.touches(f) for f in variants.values()):
             continue
         primary_lang = "" if "" in variants else sorted(variants)[0]
         primary = variants[primary_lang]

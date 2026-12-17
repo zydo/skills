@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Report repo paths in CI config that match no tracked file.
 
-Usage: ci_paths.py [REPO_ROOT]   (default: current directory)
+Usage: ci_paths.py [REPO_ROOT] [--since REV]   (default: current directory)
 
 Scans tracked CI files (.github/workflows, .buildkite, .gitlab-ci*, .circleci,
 azure-pipelines*, .drone*, Jenkinsfile-adjacent YAML) for YAML list items
@@ -12,7 +12,9 @@ filters match by prefix) or matches it as a glob (`**/` may match zero
 directories, as in GitHub Actions). Also checks the arguments of
 `hashFiles(...)` in cache `key:` lines: a missing file there is skipped
 silently, so the cache stops tracking it. Prints `file:line: message` for
-each dead entry. Read-only; exits 0 whether or not anything is found.
+each dead entry. With `--since REV`, keeps entries in CI files changed since
+REV and entries naming a path deleted or renamed since REV. Read-only; exits
+0 whether or not anything is found.
 
 A dead filter entry is silent: the step simply stops triggering when the
 file it meant changes. Copies of a step (per-platform mirrors) often miss
@@ -25,6 +27,9 @@ import re
 import subprocess
 import sys
 
+from _scope import Scope, parse_args
+
+USAGE = "usage: ci_paths.py [REPO_ROOT] [--since REV]"
 CI_PREFIXES = (".github/workflows/", ".buildkite/", ".circleci/", ".gitlab/")
 CI_NAMES = re.compile(r"^(\.gitlab-ci|azure-pipelines|\.drone|bitbucket-pipelines)[^/]*\.ya?ml$")
 ITEM = re.compile(r"""^\s*-\s+["']?(!?)([A-Za-z0-9_.*][A-Za-z0-9_./*-]*)["']?\s*(#.*)?$""")
@@ -77,7 +82,8 @@ def candidates(line):
 
 
 def main():
-    root = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else ".")
+    root, since = parse_args(sys.argv[1:], USAGE)
+    scope = Scope(root, since)
     files = tracked(root)
     if files is None:
         print("ci_paths.py: skipped: Git tracked paths are unavailable; inspect CI files manually", file=sys.stderr)
@@ -90,6 +96,7 @@ def main():
         and (f.startswith(CI_PREFIXES) or CI_NAMES.match(f))
     ]
     for cfg in sorted(ci):
+        in_cfg = scope.touches(cfg)
         with open(os.path.join(root, cfg), encoding="utf-8", errors="replace") as fh:
             for lineno, line in enumerate(fh, 1):
                 for path, kind in candidates(line):
@@ -99,7 +106,7 @@ def main():
                         live = glob_live(path, files)
                     else:
                         live = any(f.startswith(path) for f in files)
-                    if not live:
+                    if not live and (in_cfg or scope.lost(path.split("*", 1)[0])):
                         print(f"{cfg}:{lineno}: {kind} `{path}` matches no tracked file")
     return 0
 

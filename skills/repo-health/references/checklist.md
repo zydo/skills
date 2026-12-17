@@ -1,7 +1,9 @@
 # Finding checklist
 
 Generic catalog of problem patterns. Each entry: **Pattern → Why it matters →
-How to detect → Fix**. Entries are project-agnostic. Cap: 60 entries.
+How to detect → Fix**. Entries are project-agnostic. Cap: 60 entries. Cite
+the entry ID (E3, C13, ...) with every finding; a finding no entry covers is
+`new` and a candidate entry for this file.
 
 ---
 
@@ -142,6 +144,42 @@ How to detect → Fix**. Entries are project-agnostic. Cap: 60 entries.
   without it fails closed. Test from the host's own LAN address with the
   listener on all interfaces, and assert the upstream is never called.
 
+### E13. CI workflow that hands untrusted input a privileged token
+- **Why:** a workflow runs with a repository token and often secrets. Third-
+  party actions referenced by a tag or branch run whatever that ref points
+  to next; a workflow without `permissions:` gets the repository default,
+  which may be write-all; a `pull_request_target` or `workflow_run` workflow
+  that checks out the pull request's head runs a stranger's code with that
+  token; an event field (PR title, branch name, commit message) expanded
+  with `${{ }}` inside `run:` becomes shell source; a checkout that
+  persists credentials leaves the token on disk for every later step and
+  uploaded artifact.
+- **Detect:** `scripts/ci_hardening.py` for a first pass; `zizmor` and
+  `actionlint` when installed. Other CI systems have the same classes:
+  unpinned images or orbs, jobs for forked PRs that receive secrets,
+  untrusted variables interpolated into scripts.
+- **Fix:** pin to a full commit SHA with the version in a comment (let the
+  dependency bot move it); set `permissions: contents: read` at the top
+  and widen per job; pass event fields through `env:` and quote the
+  variable; keep privileged triggers away from PR code (treat artifacts from
+  the untrusted run as data); `persist-credentials: false` unless a later
+  step pushes.
+
+### E14. Secret committed to the tree or its history
+- **Why:** a credential in Git is readable by everyone who can clone, in
+  every fork and cached copy, for as long as the history exists; deleting
+  the file later does not revoke it.
+- **Detect:** `gitleaks git --redact` or `trufflehog git --only-verified`
+  over the whole history; also tracked env files, sample configs holding
+  real-looking values, and test fixtures with live tokens. Distinguish test
+  placeholders from real keys by format and by whether the provider issues
+  that shape, never by trying the key.
+- **Fix:** report the file, line and secret type, never the value (redact it
+  in notes and the report too). Rotation is the real fix and is the owner's
+  decision: recommend it. Remove the value from the tree and add the path to
+  ignore rules; rewrite history only when the project's rules and the user
+  call for it (see the Rules in SKILL.md).
+
 ## Failure semantics
 
 ### F1. Post-success housekeeping that can flip the outcome
@@ -240,17 +278,23 @@ How to detect → Fix**. Entries are project-agnostic. Cap: 60 entries.
 
 ### D1. Unreferenced functions, methods and modules
 - **Why:** dead code misleads readers and reviewers and rots silently.
-- **Detect:** a dead-code tool (see `scripts/dead_code_hint.sh`), then grep
+- **Detect:** a dead-code tool (see `scripts/tool_hints.sh`), then grep
   across code, tests, configs, docs, string dispatch and entry-point
   declarations — including CSS rules for element types no template emits and
   exports no importer names. Check `false-positives.md`.
 - **Fix:** delete; remove its tests and doc mentions in the same change.
 
-### D2. Single-consumer modules with an overbroad name
+### D2. Indirection that adds nothing
 - **Why:** a module whose name suggests a shared role but which has one
-  consumer adds indirection and invites wrong reuse.
-- **Detect:** modules imported from exactly one place (excluding tests).
-- **Fix:** fold into the consumer, or rename to its real scope.
+  consumer, a wrapper that only forwards its arguments, or an interface with
+  one implementation and no test double adds a hop to every read and
+  invites wrong reuse.
+- **Detect:** modules imported from exactly one place (excluding tests);
+  functions and classes whose body only calls one other callable with the
+  same arguments; interfaces or abstract bases with a single implementer.
+  Keep seams that exist for tests, plugins or a published API.
+- **Fix:** fold into the consumer, call the target directly, or rename to the
+  real scope.
 
 ### D3. Helpers kept alive only by tests
 - **Why:** tests pass against a helper production no longer uses, so they
@@ -287,6 +331,33 @@ How to detect → Fix**. Entries are project-agnostic. Cap: 60 entries.
   that are new since startup began), or move it into the import paths; add
   a test through the real startup entry point that fails without it.
 
+### D6. Duplicated blocks that must change together
+- **Why:** a fix lands in one copy and the others keep the bug; reviewers
+  cannot tell which copy is canonical.
+- **Detect:** a clone detector (`jscpd`, or the language's own), then for
+  each clone ask whether the copies change for the same reason (git log on
+  both). Look-alike code with different reasons to change is not a finding.
+- **Fix:** extract one helper for copies that must stay identical; leave the
+  rest and say why.
+
+### D7. Option or feature flag that never varies
+- **Why:** each option doubles the paths to test; a branch nobody ever
+  selects rots, and readers keep reasoning about it.
+- **Detect:** for each config option, env var or feature flag, list every
+  place that sets it (configs, deploy manifests, env templates, CI, tests,
+  docs offering it to users). Only the default ever used, or a flag fully
+  rolled out long ago (git log on its last change), is a candidate.
+- **Fix:** remove the option and its dead branch. If it is documented to
+  users, removing it is a user-visible change: report it for a decision.
+
+### D8. Commented-out code
+- **Why:** it looks like a pending decision, drifts from the live code, and
+  is never compiled or tested; Git already keeps the old version.
+- **Detect:** runs of comment lines that parse as code (statements, imports,
+  calls, closing braces), outside docstrings and labelled examples.
+- **Fix:** delete it; when it records a reason, keep one prose line saying
+  so.
+
 ## Naming
 
 ### N1. Names from a previous architecture
@@ -315,17 +386,22 @@ How to detect → Fix**. Entries are project-agnostic. Cap: 60 entries.
 
 ## Docs vs code
 
-### C1. Listings and enumerations that are stale
-- **Why:** a listing naming deleted files — or an enumeration missing newer
+### C1. Listings, layout trees and links that are stale
+- **Why:** a listing or link naming deleted files, an anchor to a renamed
+  heading, a repository-layout tree missing the lockfile or workspace config
+  the same doc tells readers to use — or an enumeration missing newer
   members (commands accepting a flag, providers in a wizard, env vars in a
   "the set" note, table columns, exit conditions in a help string) — breaks
   trust in the whole doc and steers users off the real surface.
-- **Detect:** `scripts/doc_paths.py` for file paths, then
+- **Detect:** `scripts/doc_paths.py` for file paths, links and anchors, then
   `git log --oneline -1 --diff-filter=DR -- <path>` (or `git log -S<name>`)
   to find the commit that moved or removed it and what replaced it; for every doc or help
   text that enumerates members of a set, diff the enumeration against what
   the code actually offers (parser, registry, schema, renderer).
-- **Fix:** update the enumeration; prefer fewer, accurate listings.
+  Compare each layout tree with files the same document references
+  elsewhere and with the actual tree.
+- **Fix:** update the enumeration or link; prefer fewer, accurate listings,
+  and drop claims of completeness a tree cannot keep.
 - **Variant:** commands that spell out where a plugin, skill or package
   lands once installed (`$APP_HOME/<kind>/<old-dir>/scripts/x`) survive a
   move or merge of the source tree and fail only at run time. Run the real
@@ -393,24 +469,23 @@ How to detect → Fix**. Entries are project-agnostic. Cap: 60 entries.
   instance/invocation and where the deployment docs say it must come from.
 - **Fix:** document the real source (CLI flag, env var per instance).
 
-### C10. Repository-layout trees missing files the doc depends on
-- **Why:** readers cannot find the workspace config, lockfile, root test
-  hooks or CI workflows the same doc tells them to use.
-- **Detect:** compare each layout tree with files referenced elsewhere in
-  the same document and with the root of the tree.
-- **Fix:** add the missing entries or drop the claim of completeness.
+### C10. Sample commands that do not work where they are shown
+- **Why:** a fenced sample that does not parse, a "then run" command
+  attached to a mode that does not provide the process, port or file it
+  uses, or a relative path resolved from a working directory the process
+  does not have (an image whose `WORKDIR` is not the reader's checkout)
+  fails on copy-paste and makes the surrounding document untrustworthy.
+- **Detect:** parse fenced samples in the language they claim; for each
+  command introduced as the next step, check that the preceding mode
+  actually leaves what that command needs; for each invocation, find the
+  process working directory (image `WORKDIR`, container `-w`, tool default)
+  and resolve every path argument from there. A file that lives only under
+  a mount must be addressed from that mount.
+- **Fix:** make the sample valid where it sits, attach each command to the
+  mode that supports it, and write paths from the directory the process
+  actually uses.
 
-### C11. Example commands resolved from the wrong working directory
-- **Why:** a snippet that works when typed in the reader's checkout fails
-  in an image whose working directory is not that checkout, so the relative
-  path never reaches the bind mount.
-- **Detect:** for each documented invocation, find the process working
-  directory (image `WORKDIR`, container `-w`, tool default) and resolve
-  every path argument from there. A file that lives only under a mount
-  must be addressed from that mount when the working directory is elsewhere.
-- **Fix:** write the path from the directory the process actually uses.
-
-### C12. Documented runtime contract with no automated proof
+### C11. Documented runtime contract with no automated proof
 - **Why:** a behaviour the docs promise as a contract (a repair path, a
   fallback profile, a refusal) that no test or CI step exercises rots
   silently: the docs stay true only until an unrelated change breaks it, and
@@ -422,18 +497,7 @@ How to detect → Fix**. Entries are project-agnostic. Cap: 60 entries.
   and asserts its observable end state; or demote the doc claim to what is
   actually proven.
 
-### C13. Sample or follow-up command that does not work where it is shown
-- **Why:** a fenced sample that does not parse, or a "then run" command
-  attached to a mode that does not provide the process, port, or file the
-  command uses, fails on copy-paste and makes the surrounding document
-  untrustworthy.
-- **Detect:** parse fenced samples in the language they claim; for each
-  command introduced as the next step, check that the preceding mode
-  actually leaves what that command needs.
-- **Fix:** make the sample valid where it sits, and attach each command to
-  the mode that supports it.
-
-### C14. Syntax newer than the oldest interpreter that will run it
+### C12. Syntax newer than the oldest interpreter that will run it
 - **Why:** the formatter rewrites source into syntax the project's declared
   minimum cannot parse, or a script uses features of a newer interpreter
   than the platform ships (`#!/usr/bin/env bash` is bash 3.2 on stock
@@ -452,7 +516,7 @@ How to detect → Fix**. Entries are project-agnostic. Cap: 60 entries.
   `${arr[@]+"${arr[@]}"}` for possibly empty arrays). Do not commit a form
   the formatter will rewrite on the next run.
 
-### C15. CI change filters naming paths that no longer exist
+### C13. CI change filters naming paths that no longer exist
 - **Why:** a step that runs only when listed paths change stops triggering
   for the file it meant once that file moves; nothing errors. Copies of a
   step (per-platform mirrors, a second pipeline file) miss the rename the
@@ -465,3 +529,56 @@ How to detect → Fix**. Entries are project-agnostic. Cap: 60 entries.
   destination is already in the same list); delete entries for files
   removed outright or never created. Do not dedupe or normalize other
   entries in the same pass.
+
+### C14. Committed generated files out of date
+- **Why:** a checked-in API schema, client, protobuf output, docs page built
+  from `--help`, or snapshot is read as the truth by people and tools; once
+  its source changes without a rebuild, both drift silently.
+- **Detect:** find generated files (headers saying so, generator configs,
+  task-runner targets), regenerate them in a scratch copy with the project's
+  pinned generator, and diff against the committed copy.
+- **Fix:** regenerate and commit the output with its source change; when
+  drift recurs, suggest a CI step that regenerates and fails on a diff.
+
+### C15. Environment variables read but undocumented, or documented but unread
+- **Why:** an operator cannot set a variable nobody documented, and keeps
+  setting one the code stopped reading, believing it still takes effect.
+- **Detect:** `scripts/env_vars.py` compares literal reads with env
+  templates, deploy files and docs. Then check variables read through
+  settings classes (field names become env names, often with a prefix) and
+  names built at run time by hand.
+- **Fix:** add the missing variable to the template and docs with its
+  default; delete template and doc entries for variables nothing reads, or
+  restore the read if dropping it was the bug.
+
+## Dependencies
+
+### P1. Declared dependencies never imported, and imports nothing declares
+- **Why:** unused dependencies add install time and attack surface; an
+  import satisfied only by another package's transitive dependency breaks
+  when that package drops it.
+- **Detect:** `deptry`, `knip`, `go mod tidy -diff`, `cargo machete` (see
+  `scripts/tool_hints.sh`). Confirm each hit: plugins loaded by name, CLI
+  tools called from scripts, type stubs, peer and build-time dependencies,
+  and optional extras look unused to these tools.
+- **Fix:** remove the unused one; declare the transitive one directly.
+
+### P2. Manifest and lockfile out of step
+- **Why:** a frozen install in CI fails, or a non-frozen one resolves
+  different versions than developers tested.
+- **Detect:** the package manager's frozen or check mode (`npm ci`,
+  `uv lock --check`, `poetry check --lock`, `cargo metadata --locked`,
+  `go mod tidy -diff`); check that CI installs in frozen mode at all.
+- **Fix:** regenerate the lockfile with the project's pinned package-manager
+  version, changing nothing else; do not upgrade unrelated packages in the
+  same change.
+
+### P3. Dependency with a known vulnerability
+- **Why:** a published advisory with a fixed version is the cheapest exploit
+  path into an application.
+- **Detect:** `osv-scanner`, `pip-audit`, `npm audit`, `govulncheck` (it also
+  reports whether the vulnerable code is reachable), `cargo audit`. Note
+  whether the package ships to users or is dev-only.
+- **Fix:** move to the smallest fixed version in the same major and run the
+  full suite. Major upgrades, replacements for unmaintained packages and
+  accepting a risk are the user's decisions: report them with advisory IDs.
