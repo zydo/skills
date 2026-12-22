@@ -30,11 +30,13 @@ def catalog(text, current):
     for name, version in current.items():
         heading = f"### [{name}](skills/{name}/)"
         badge = (
-            f"[![{name} v{version}](https://img.shields.io/badge/v{version}-6e7781.svg)]"
+            f'[<img alt="{name} v{version}" align="absmiddle" '
+            f'src="https://img.shields.io/badge/v{version}-1a7f37'
+            '?style=for-the-badge">]'
             f"({URL}/releases/tag/{name}-v{version})"
         )
         text, count = re.subn(
-            rf"^{re.escape(heading)}(?: \[!\[.*)?$",
+            rf"^{re.escape(heading)}(?: \[(?:!\[|<img ).*)?$",
             f"{heading} {badge}",
             text,
             flags=re.M,

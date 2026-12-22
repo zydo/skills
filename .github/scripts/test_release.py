@@ -38,6 +38,8 @@ class Releases(unittest.TestCase):
         text = catalog(original, {"a": "1.0.0"})
         self.assertEqual(text, catalog(text, {"a": "1.0.0"}))
         updated = catalog(text, {"a": "1.1.0"})
+        self.assertIn('align="absmiddle"', updated)
+        self.assertIn("v1.1.0-1a7f37?style=for-the-badge", updated)
         self.assertIn("releases/tag/a-v1.1.0", updated)
         self.assertNotIn("1.0.0", updated)
 
