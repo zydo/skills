@@ -28,7 +28,7 @@ def links(text):
                 yield token.attrGet("href" if token.type == "link_open" else "src")
 
 
-def metadata(text):
+def frontmatter(text):
     parts = text.splitlines()
     if not parts or parts[0] != "---":
         raise ValueError("missing frontmatter")
@@ -46,7 +46,21 @@ def metadata(text):
     desc = data.get("description")
     if not isinstance(desc, str) or not desc.strip() or len(desc) > 1024:
         raise ValueError("invalid skill description")
-    return name
+    return data
+
+
+def metadata(text):
+    return frontmatter(text)["name"]
+
+
+def skill_version(data):
+    fields = data.get("metadata", {})
+    value = fields.get("version") if isinstance(fields, dict) else None
+    if not isinstance(value, str) or not re.fullmatch(
+        r"(?:0|[1-9][0-9]*)(?:[.](?:0|[1-9][0-9]*)){2}", value
+    ):
+        raise ValueError("expected metadata.version in X.Y.Z format")
+    return value
 
 
 def check_catalog(files):
@@ -61,7 +75,9 @@ def check_catalog(files):
         if index.count(f"skills/{name}/") != 1:
             yield f"README.md: expected one entry for {name}"
         try:
-            if metadata((folder / "SKILL.md").read_text()) != name:
+            data = frontmatter((folder / "SKILL.md").read_text())
+            skill_version(data)
+            if data["name"] != name:
                 yield f"{name}: directory and skill name differ"
             readme = (folder / "README.md").read_text().splitlines()
             for cmd in (

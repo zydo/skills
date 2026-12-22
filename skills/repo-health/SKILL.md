@@ -1,6 +1,8 @@
 ---
 name: repo-health
 description: 'Review a whole repository for documentation drift, stale names, dead code, unnecessary complexity and hardening gaps. Use for repository-wide audits, sweeps or health checks, cleanup after a refactor or migration, and "is the README still true?" checks across a codebase. Excludes routine feature work and isolated fixes.'
+metadata:
+  version: "0.1.0"
 ---
 
 # repo-health

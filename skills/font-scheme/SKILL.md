@@ -1,6 +1,8 @@
 ---
 name: font-scheme
 description: Design an open-source font scheme for one piece of work, in any style and for any medium (poster, web page, app, slide deck, social card, document, cover). Starts from typefaces that large companies ship in their own products and release under an open licence - IBM Plex, Inter, Geist, Mona Sans, Roboto, Noto, Source Sans and Source Han, Fira, Red Hat, JetBrains Mono, Cascadia Code - so commercial use, embedding and web serving are settled before any design happens. Covers licence and source verification, display/text/mono pairing, a size system built on roles, loading and fallback stacks, and specimen sheets. Use when the user mentions font selection, font pairing, a type specimen, a brand typeface, open-source fonts, a font poster, a type scale or a typographic style, or asks for a piece of work built around a typeface. Not responsible for interface or page structure beyond type.
+metadata:
+  version: "0.1.0"
 ---
 
 # Open-source font scheme
