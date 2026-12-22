@@ -1,5 +1,7 @@
 # skills
 
+[![License: MITNC](https://img.shields.io/badge/License-MITNC-6e7781?style=for-the-badge&labelColor=1f2328)](LICENSE)
+
 A personal collection of [Agent Skills](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/overview).
 
 ## Available Skills
@@ -65,4 +67,4 @@ pages are flagged after 180 days without edits and compatibility checks after
 
 ## License
 
-[MIT](LICENSE)
+[MITNC](LICENSE)
