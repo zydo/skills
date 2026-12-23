@@ -274,6 +274,21 @@ the entry ID (E3, C13, ...) with every finding; a finding no entry covers is
 - **Fix:** add the missing directories (or clear the whole fake home); keep
   the list next to the path helpers so a new component updates both.
 
+### F9. Unknown option silently ignored, falling through to a destructive default
+- **Why:** a script that parses its arguments by hand often keeps only the
+  flags it knows and drops anything else that starts with `-`. When the
+  no-argument default rewrites or deletes a whole tree ("regenerate
+  everything"), a mistyped selector (`--only=x` for a positional target) or
+  a plain `--help` runs that default on every file, and nothing reports the
+  mistake.
+- **Detect:** for every CLI that writes, read how it filters `argv` and what
+  it does with no positional target; run `--help` and a made-up option
+  against a throwaway copy of the tree (copy the script beside a temp tree,
+  never against the real checkout) and check `git status` stays clean.
+- **Fix:** print usage for `-h`/`--help` and exit non-zero on any unknown
+  option before touching files (or switch to the standard argument parser).
+  Test it on a temp tree with a sentinel file that must stay unchanged.
+
 ## Dead code and structure
 
 ### D1. Unreferenced functions, methods and modules
@@ -357,6 +372,21 @@ the entry ID (E3, C13, ...) with every finding; a finding no entry covers is
   calls, closing braces), outside docstrings and labelled examples.
 - **Fix:** delete it; when it records a reason, keep one prose line saying
   so.
+
+### D9. CI transfers tracked data no job reads
+- **Why:** large archives, fixtures or binaries committed to the tree are
+  downloaded by every checkout (a shallow clone still fetches the whole
+  current tree), so each run pays minutes and transfer, and billed runners
+  pay money, for bytes no step opens.
+- **Detect:** list the biggest tracked paths (`git ls-files -z | xargs -0 du -k | sort -n |
+  tail`, or `du -sh` per top-level directory) and grep the
+  test suite, build contexts and workflow steps for each one. Path filters
+  that skip runs when only those files change do not help: the runs that do
+  start still fetch them.
+- **Fix:** sparse checkout that excludes them (non-cone patterns such as
+  `/*` and `!/archive/`), or check out only the build context a job uses;
+  first prove no test reads them. Moving them out of history (LFS, release
+  assets) is a rewrite and the owner's decision.
 
 ## Naming
 

@@ -18,7 +18,11 @@ the CI workflow (it is the ground truth of what must pass), task runners
 Baseline pitfalls:
 - **Pinned toolchains.** Resolve the repository's pinned toolchain before
   running checks: warnings introduced by a newer system compiler are not
-  proof that the pinned build is broken.
+  proof that the pinned build is broken. A gate that compares files with
+  formatter output, when the formatter is missing and the tool degrades
+  "tolerantly", reports every file of that language as stale; count such
+  failures by file type and treat a whole-language block as setup needed,
+  then look at the remaining per-file failures.
 - **Harness environment.** If a baseline harness fails, reproduce its
   environment before treating it as a finding (ports, proxies, resident
   daemons). A fixed local port another service holds is the classic false
