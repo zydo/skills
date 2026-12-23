@@ -1,53 +1,60 @@
+import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
-
 from pathlib import Path
 
-from sync_shared import BEGIN, END, render
+from sync_shared import ROOT, SKILL, TEMPLATE
 
 
 class SharedFooter(unittest.TestCase):
-    def test_append_update_and_repeat(self):
-        body = "# Skill\n\nOriginal instructions.\n"
-        first = render(body, "old")
-        expected = f"{body}\n{BEGIN}\nnew\n{END}\n"
-        self.assertEqual(render(first, "new\n"), expected)
-        self.assertEqual(render(expected, "new\n"), expected)
-
-    def test_refuse_ambiguous_edits(self):
-        block = render("# Skill", "old")
-        for document in (
-            BEGIN,
-            END,
-            block + block,
-            block + "Keep this",
-            "# Skill\n## Continuous improvement\nold",
-        ):
-            with self.subTest(document=document), self.assertRaises(ValueError):
-                render(document, "new")
-
-    def test_check_reports_drift_without_writing(self):
+    def test_sync_against_committed_template_and_protect_local_edits(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            script = root / ".github/scripts/sync_shared.py"
-            script.parent.mkdir(parents=True)
-            script.write_bytes(Path(__file__).with_name(script.name).read_bytes())
-            template = root / ".github/templates/continuous-improvement.md"
-            template.parent.mkdir()
-            template.write_text("new")
+            script = Path(__file__).with_name("sync_shared.py")
+            for item in (script, TEMPLATE, SKILL / "scripts/feedback.py"):
+                dest = root / item.relative_to(ROOT)
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(item, dest)
             skill = root / "skills/example/SKILL.md"
-            skill.parent.mkdir(parents=True)
-            original = render("# Skill", "old")
-            skill.write_text(original)
-            command = [sys.executable, str(script)]
-            result = subprocess.run(
-                command + ["--check"], capture_output=True, text=True
+            skill.parent.mkdir()
+            skill.write_text("# Example\n")
+            source = root / TEMPLATE.relative_to(ROOT)
+            command = [sys.executable, script.relative_to(ROOT)]
+
+            def run(*args, code=0):
+                result = subprocess.run(args, cwd=root, capture_output=True, text=True)
+                self.assertEqual(result.returncode, code, result.stdout + result.stderr)
+
+            run(*command, "--check", code=1)
+            self.assertEqual(skill.read_text(), "# Example\n")
+            run(*command)
+            run("git", "init")
+            run("git", "add", ".")
+            run(
+                "git",
+                "-c",
+                "user.name=Test",
+                "-c",
+                "user.email=test@example.org",
+                "-c",
+                "commit.gpgsign=false",
+                "-c",
+                "core.hooksPath=/dev/null",
+                "commit",
+                "-m",
+                "fixture",
             )
-            self.assertEqual(result.returncode, 1)
-            self.assertIn("example", result.stdout)
+            original = skill.read_text()
+            source.write_text(source.read_text() + "\nExtra guidance.\n")
+            run(*command, "--check", code=1)
+            run(*command, "--dry-run")
             self.assertEqual(skill.read_text(), original)
-            subprocess.run(command, check=True, capture_output=True)
-            subprocess.run(command + ["--check"], check=True)
-            self.assertEqual(skill.read_text(), render("# Skill", "new"))
+            run(*command)
+            run(*command, "--check")
+            self.assertIn("Extra guidance.", skill.read_text())
+            manual = skill.read_text().replace("Extra guidance.", "Local changes.")
+            skill.write_text(manual)
+            run(*command, code=2)
+            self.assertEqual(skill.read_text(), manual)

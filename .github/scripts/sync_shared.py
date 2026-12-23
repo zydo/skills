@@ -1,55 +1,49 @@
-"""Keep the shared footer in each independently installed skill up to date."""
+"""Use the distributed feedback tool and template for this catalog."""
 
 import argparse
 from pathlib import Path
+import subprocess
+import sys
+import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
-NAME = "continuous-improvement"
-BEGIN = f"<!-- BEGIN SHARED: {NAME} -->"
-END = f"<!-- END SHARED: {NAME} -->"
+SKILL = ROOT / "skills/skill-feedback-loop"
+TEMPLATE = SKILL / "assets/feedback.md"
+REPO = "zydo/skills"
 
 
-def render(document: str, template: str) -> str:
-    if not template.strip():
-        raise ValueError("empty shared template")
-    body, marker, tail = document.partition(BEGIN)
-    if marker:
-        # Never discard text after a misplaced footer or between duplicate blocks.
-        content, end, extra = tail.partition(END)
-        if not end or extra.strip() or BEGIN in content or END in body:
-            raise ValueError("expected one shared block at the end of the file")
-    elif END in body or "## Continuous improvement" in body.splitlines():
-        raise ValueError("missing shared block markers")
-    body = body.rstrip("\n")
-    return f"{body}\n\n{BEGIN}\n{template.strip()}\n{END}\n"
-
-
-def main() -> int:
+def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "--check", action="store_true", help="report drift without writing"
-    )
+    parser.add_argument("--check", action="store_true", help="check without writing")
+    parser.add_argument("--dry-run", action="store_true", help="preview local changes")
     args = parser.parse_args()
-    template = (ROOT / ".github/templates" / f"{NAME}.md").read_text(encoding="utf-8")
-    updates = {}
-    for path in sorted((ROOT / "skills").glob("*/SKILL.md")):
-        current = path.read_text(encoding="utf-8")
-        try:
-            expected = render(current, template)
-        except ValueError as error:
-            parser.error(f"{path.relative_to(ROOT)}: {error}")
-        if current != expected:
-            updates[path] = expected
-
-    for path, expected in updates.items():
-        if not args.check:
-            path.write_text(expected, encoding="utf-8")
-        print("Outdated" if args.check else "Updated", path.relative_to(ROOT))
-    if args.check and updates:
-        print("Run python3 .github/scripts/sync_shared.py")
-        return 1
-    return 0
+    command = [
+        sys.executable,
+        str(SKILL / "scripts/feedback.py"),
+        "audit" if args.check else "update",
+        "skills",
+        "--repo",
+        REPO,
+    ]
+    if args.dry_run:
+        command.append("--dry-run")
+    with tempfile.TemporaryDirectory() as directory:
+        if not args.check and (ROOT / ".git").exists():
+            old = subprocess.run(
+                ["git", "show", f"HEAD:{TEMPLATE.relative_to(ROOT)}"],
+                cwd=ROOT,
+                capture_output=True,
+            )
+            if old.returncode == 0:
+                previous = Path(directory) / "previous.md"
+                previous.write_bytes(
+                    old.stdout.replace(
+                        b"{{UPSTREAM_URL}}", f"https://github.com/{REPO}".encode()
+                    )
+                )
+                command.extend(["--previous", str(previous)])
+        return subprocess.call(command, cwd=ROOT)
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    sys.exit(main())

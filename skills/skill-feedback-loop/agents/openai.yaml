@@ -1,0 +1,4 @@
+interface:
+  display_name: "Skill Feedback Loop"
+  short_description: "Add and audit opt-in feedback for Agent Skills"
+  default_prompt: "Use $skill-feedback-loop to audit this repository and add consent-based feedback to its skills."

@@ -24,12 +24,16 @@ user only wants a draft, keep it off `main` until publication is requested.
 
 ## Shared feedback section
 
-Edit only `.github/templates/continuous-improvement.md` for shared feedback
-instructions. Keep skill-specific content above the generated block. After
+Edit `skills/skill-feedback-loop/assets/feedback.md` for shared feedback
+instructions. Keep `{{UPSTREAM_URL}}` in the template. The sync script
+pins this collection to `zydo/skills` and accepts the template from HEAD
+as the previous version. Review any conflicting edits before reconciling
+them. Keep skill-specific content above the generated block. After
 adding a skill or editing the template, run these commands and include the
 updated `SKILL.md` files in the same change.
 
 ```sh
+python3 .github/scripts/sync_shared.py --dry-run
 python3 .github/scripts/sync_shared.py
 python3 .github/scripts/sync_shared.py --check
 ```

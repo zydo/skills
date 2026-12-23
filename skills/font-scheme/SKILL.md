@@ -52,16 +52,21 @@ Read [references/font-selection.md](references/font-selection.md) before picking
 <!-- BEGIN SHARED: continuous-improvement -->
 ## Continuous improvement
 
-Finish the user's task first. If you reproduced a problem in this skill or
-verified a fix that would help other users, briefly explain what happened,
-how you verified it, and what you would change. Ask whether the user wants
-you to open a pull request at https://github.com/zydo/skills.
+Finish the task first. Skip feedback in unattended runs or when the user
+requires an exact output format. Collect no telemetry.
 
-Only after explicit approval, check the latest upstream version. If the
-issue remains, implement and test a focused fix, then open the PR. Use
-minimal, sanitized examples. Keep private data, credentials, conversation
-history, and project-specific details out of all upstream contributions.
+Only raise a reproducible problem in this skill or a verified improvement
+that would help others. Skip trivial edits and project-specific preferences.
+For suspected vulnerabilities, suggest private reporting and stop.
 
-Skip speculation, personal preferences, and trivial edits. If nothing
-qualifies, say nothing about feedback.
+Briefly explain the evidence and proposed change. Ask once for explicit
+permission to open a pull request for a tested fix or an issue for an
+unresolved problem at https://github.com/zydo/skills.
+Respect a refusal. Permission for the task does not cover a contribution.
+
+Only after approval, verify the destination and check the latest code,
+existing reports and contribution rules. Stop if already addressed.
+Test fixes in an isolated checkout. Share only minimal, sanitized examples.
+Exclude secrets, private code, local paths and conversation history.
+If the destination, scope or submission type changes, obtain fresh approval.
 <!-- END SHARED: continuous-improvement -->

@@ -46,6 +46,12 @@ Build and review small Next.js apps on Render. Start with a web process, add Pos
 
 ---
 
+### [skill-feedback-loop](skills/skill-feedback-loop/) [<img alt="skill-feedback-loop v0.1.0" align="absmiddle" src="https://img.shields.io/badge/v0.1.0-1a7f37?style=for-the-badge">](https://github.com/zydo/skills/releases/tag/skill-feedback-loop-v0.1.0)
+
+Add consent-based feedback to one Agent Skill or a whole collection. Users can offer tested fixes or report reproducible problems to the author. Check shared instructions offline in CI.
+
+---
+
 ## Skill releases
 
 Each skill has its own version. Click its badge for release notes and a ZIP
