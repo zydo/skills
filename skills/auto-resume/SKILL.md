@@ -2,7 +2,7 @@
 name: auto-resume
 description: 'Background watcher for Claude Code, Codex CLI, Grok Build and Antigravity CLI (agy) terminals: once a session stalls on a usage limit, rate limit, relay quota or API outage, it waits until the endpoint answers again, then types one "continue" into that terminal by itself. Use only when the user asks for that unattended continuation ("when the 5-hour limit resets, continue this Codex session automatically", "resume this session once the API is back") or to manage it: turn it on or off, check whether it is on (including "that auto-resume from earlier"), install, test or retune it, or teach it a missed wall message. Not for continuing work now: "resume", "continue until done", "keep going" or "the quota is back, carry on" ask you to do the task yourself, even after a crash, limit or outage. Not for discussing or improving this skill, fixed-time or periodic nudges (session-nudge), restarting crashed processes, or resuming a render, download or file from a checkpoint.'
 metadata:
-  version: "0.1.0"
+  version: "0.1.1"
 ---
 
 # Auto-resume

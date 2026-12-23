@@ -2,7 +2,7 @@
 name: minimal-web-stack
 description: Build, extend or review small Next.js apps on Render with minimal infrastructure. Add PostgreSQL, Drizzle and pg-boss as needed. Evaluate infrastructure trade-offs for existing web apps on their current stack.
 metadata:
-  version: "0.1.0"
+  version: "0.1.1"
 ---
 
 # Minimal Web Stack
