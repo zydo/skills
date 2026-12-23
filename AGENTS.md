@@ -10,6 +10,7 @@ version.
   version to `0.1.0` using the nested YAML shown below.
 - Include both installation commands in the skill's README, following an
   existing skill. Keep relative links inside the skill directory.
+- Include the shared feedback section using the sync command below.
 - Add a heading and short description to the root README, then refresh the
   badges using the command below.
 
@@ -20,6 +21,18 @@ metadata:
 
 Pushing a new versioned skill to `main` publishes its first release. If the
 user only wants a draft, keep it off `main` until publication is requested.
+
+## Shared feedback section
+
+Edit only `.github/templates/continuous-improvement.md` for shared feedback
+instructions. Keep skill-specific content above the generated block. After
+adding a skill or editing the template, run these commands and include the
+updated `SKILL.md` files in the same change.
+
+```sh
+python3 .github/scripts/sync_shared.py
+python3 .github/scripts/sync_shared.py --check
+```
 
 ## Choosing versions
 
