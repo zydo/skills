@@ -1,0 +1,46 @@
+name: CI badge
+on:
+  workflow_run:
+    workflows: [Validate, Tests]
+    branches: [main]
+    types: [in_progress, completed]
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: write
+
+concurrency:
+  group: main-ci-badge
+  cancel-in-progress: false
+
+jobs:
+  badge:
+    if: github.repository == 'zydo/skills' && (github.event_name == 'workflow_dispatch' || github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-26.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          sparse-checkout: .github/scripts
+      - name: Render current main status
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs?event=push&branch=main&head_sha=$(git rev-parse HEAD)" |
+            python3 .github/scripts/badges.py > ci.svg
+      - name: Publish only the SVG on the badge branch
+        run: |
+          parent=()
+          if git ls-remote --exit-code origin refs/heads/ci-badge; then
+            git fetch --depth=1 origin refs/heads/ci-badge
+            if git show FETCH_HEAD:ci.svg | cmp -s - ci.svg; then exit 0; fi
+            parent=(-p FETCH_HEAD)
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          blob=$(git hash-object -w ci.svg)
+          tree=$(printf '100644 blob %s\tci.svg\n' "$blob" | git mktree)
+          commit=$(git commit-tree "$tree" "${parent[@]}" -m "Refresh CI status")
+          git push origin "$commit:refs/heads/ci-badge"

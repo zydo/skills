@@ -78,8 +78,8 @@ a new skill on main or any version bump triggers a full catalog review.
    ```
 
 2. Check the diff, run catalog validation and relevant tests, and commit the
-   badges with the version changes. Write descriptive commit subjects because
-   the changelog uses commits touching each skill's directory.
+   README and generated `.github/badges/*.svg` with the version changes.
+   Write descriptive commit subjects because the changelog uses commits touching each skill's directory.
 3. Push to `main` for publication unless the user requested local work only.
    Let the [release workflow](.github/workflows/release.yml) create the tags,
    release notes and individual ZIPs.

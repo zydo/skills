@@ -6,6 +6,7 @@ import re
 import subprocess
 import tempfile
 
+from badges import static_badges
 from validate_skills import ROOT, SKILLS, frontmatter, skill_version
 
 REPO = "zydo/skills"
@@ -31,8 +32,7 @@ def catalog(text, current):
         heading = f"### [{name}](skills/{name}/)"
         badge = (
             f'[<img alt="{name} v{version}" align="absmiddle" '
-            f'src="https://img.shields.io/badge/v{version}-1a7f37'
-            '?style=for-the-badge">]'
+            f'src=".github/badges/{name}.svg">]'
             f"({URL}/releases/tag/{name}-v{version})"
         )
         text, count = re.subn(
@@ -150,9 +150,22 @@ def prepare_release(current, pending, readme):
                 path.read_bytes().decode(), current[name], version
             )
             target[name] = version
+    write_catalog(readme, target, edits)
+
+
+def badge_files(current):
+    return {
+        ROOT / ".github/badges" / name: text
+        for name, text in static_badges(current).items()
+    }
+
+
+def write_catalog(readme, target, edits):
     edits[readme] = catalog(readme.read_text(), target)
+    edits.update(badge_files(target))
     for path, text in edits.items():
-        if path.read_bytes() != text.encode():
+        if not path.exists() or path.read_bytes() != text.encode():
+            path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(text.encode())
 
 
@@ -203,9 +216,15 @@ def main():
     readme = ROOT / "README.md"
     updated = catalog(readme.read_text(), current)
     if args.update_readme:
-        readme.write_text(updated)
+        write_catalog(readme, current, {})
         return
-    if not args.prepare and readme.read_text() != updated:
+    if not args.prepare and (
+        readme.read_text() != updated
+        or any(
+            not path.is_file() or path.read_text() != text
+            for path, text in badge_files(current).items()
+        )
+    ):
         raise SystemExit("Run python .github/scripts/release.py --update-readme")
     if not args.base:
         if args.publish or args.prepare or args.only:

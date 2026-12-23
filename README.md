@@ -1,6 +1,6 @@
 # skills
 
-[![License: MITNC](https://img.shields.io/badge/License-MITNC-6e7781?style=for-the-badge&labelColor=1f2328)](LICENSE)
+[![CI](https://raw.githubusercontent.com/zydo/skills/ci-badge/ci.svg)](https://github.com/zydo/skills/actions?query=branch%3Amain+event%3Apush) [![License: MITNC](.github/badges/license.svg)](LICENSE)
 
 A personal collection of [Agent Skills](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/overview).
 
@@ -10,43 +10,43 @@ Each skill's README covers installation, supported platforms and details.
 
 ---
 
-### [auto-resume](skills/auto-resume/) [<img alt="auto-resume v0.1.1" align="absmiddle" src="https://img.shields.io/badge/v0.1.1-1a7f37?style=for-the-badge">](https://github.com/zydo/skills/releases/tag/auto-resume-v0.1.1)
+### [auto-resume](skills/auto-resume/) [<img alt="auto-resume v0.1.1" align="absmiddle" src=".github/badges/auto-resume.svg">](https://github.com/zydo/skills/releases/tag/auto-resume-v0.1.1)
 
 For Claude Code, Codex CLI, Grok Build and Antigravity CLI. When a session stalls on a usage limit or an API outage, it waits until the service answers again, then has the session continue by itself.
 
 ---
 
-### [session-nudge](skills/session-nudge/) [<img alt="session-nudge v0.1.1" align="absmiddle" src="https://img.shields.io/badge/v0.1.1-1a7f37?style=for-the-badge">](https://github.com/zydo/skills/releases/tag/session-nudge-v0.1.1)
+### [session-nudge](skills/session-nudge/) [<img alt="session-nudge v0.1.1" align="absmiddle" src=".github/badges/session-nudge.svg">](https://github.com/zydo/skills/releases/tag/session-nudge-v0.1.1)
 
 For Claude Code, Codex CLI, Grok Build and Antigravity CLI. Types a periodic "continue working" nudge into the sessions you choose, so long-running work does not sit idle.
 
 ---
 
-### [agent-readable](skills/agent-readable/) [<img alt="agent-readable v0.1.1" align="absmiddle" src="https://img.shields.io/badge/v0.1.1-1a7f37?style=for-the-badge">](https://github.com/zydo/skills/releases/tag/agent-readable-v0.1.1)
+### [agent-readable](skills/agent-readable/) [<img alt="agent-readable v0.1.1" align="absmiddle" src=".github/badges/agent-readable.svg">](https://github.com/zydo/skills/releases/tag/agent-readable-v0.1.1)
 
 For Python and TypeScript/JavaScript. Lets coding agents look up an API as it really is in your project instead of guessing, and shows how to document your own APIs for them.
 
 ---
 
-### [repo-health](skills/repo-health/) [<img alt="repo-health v0.1.1" align="absmiddle" src="https://img.shields.io/badge/v0.1.1-1a7f37?style=for-the-badge">](https://github.com/zydo/skills/releases/tag/repo-health-v0.1.1)
+### [repo-health](skills/repo-health/) [<img alt="repo-health v0.1.1" align="absmiddle" src=".github/badges/repo-health.svg">](https://github.com/zydo/skills/releases/tag/repo-health-v0.1.1)
 
 For any language or stack. Reviews a whole repository for documentation drift, stale names, dead code, unnecessary complexity and hardening gaps, and checks every finding against the code before reporting it.
 
 ---
 
-### [font-scheme](skills/font-scheme/) [<img alt="font-scheme v0.1.1" align="absmiddle" src="https://img.shields.io/badge/v0.1.1-1a7f37?style=for-the-badge">](https://github.com/zydo/skills/releases/tag/font-scheme-v0.1.1)
+### [font-scheme](skills/font-scheme/) [<img alt="font-scheme v0.1.1" align="absmiddle" src=".github/badges/font-scheme.svg">](https://github.com/zydo/skills/releases/tag/font-scheme-v0.1.1)
 
 For any medium - poster, web page, app, slide deck, document. Picks and pairs open-source typefaces that large companies ship in their own products, so the licence is settled before the design starts, then builds the role and size system, the loading and the fallback stacks around them.
 
 ---
 
-### [minimal-web-stack](skills/minimal-web-stack/) [<img alt="minimal-web-stack v0.1.1" align="absmiddle" src="https://img.shields.io/badge/v0.1.1-1a7f37?style=for-the-badge">](https://github.com/zydo/skills/releases/tag/minimal-web-stack-v0.1.1)
+### [minimal-web-stack](skills/minimal-web-stack/) [<img alt="minimal-web-stack v0.1.1" align="absmiddle" src=".github/badges/minimal-web-stack.svg">](https://github.com/zydo/skills/releases/tag/minimal-web-stack-v0.1.1)
 
 Build and review small Next.js apps on Render. Start with a web process, add PostgreSQL or background jobs when needed, and use the same decision process to assess infrastructure changes on other web stacks.
 
 ---
 
-### [skill-feedback-loop](skills/skill-feedback-loop/) [<img alt="skill-feedback-loop v0.1.0" align="absmiddle" src="https://img.shields.io/badge/v0.1.0-1a7f37?style=for-the-badge">](https://github.com/zydo/skills/releases/tag/skill-feedback-loop-v0.1.0)
+### [skill-feedback-loop](skills/skill-feedback-loop/) [<img alt="skill-feedback-loop v0.1.0" align="absmiddle" src=".github/badges/skill-feedback-loop.svg">](https://github.com/zydo/skills/releases/tag/skill-feedback-loop-v0.1.0)
 
 Add consent-based feedback to one Agent Skill or a whole collection. Users can offer tested fixes or report reproducible problems to the author. Check shared instructions offline in CI.
 
@@ -71,7 +71,7 @@ npx skills add https://github.com/zydo/skills/tree/auto-resume-v0.1.0/skills/aut
 Every release includes all skills changed since their respective latest
 tags, including when a new skill is added. Set any explicit versions first.
 The preparation command fills in missing patch bumps and refreshes badges.
-Review and commit the version changes with the README. See [AGENTS.md](AGENTS.md)
+Commit the versions, README and generated SVGs in `.github/badges/` together. See [AGENTS.md](AGENTS.md)
 for explicitly scoped releases.
 
 ```sh

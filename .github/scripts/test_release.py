@@ -22,7 +22,7 @@ class Releases(unittest.TestCase):
         self.assertEqual(text, catalog(text, {"a": "1.0.0"}))
         updated = catalog(text, {"a": "1.1.0"})
         self.assertIn('align="absmiddle"', updated)
-        self.assertIn("v1.1.0-1a7f37?style=for-the-badge", updated)
+        self.assertIn('src=".github/badges/a.svg"', updated)
         self.assertIn("releases/tag/a-v1.1.0", updated)
         self.assertNotIn("1.0.0", updated)
 
@@ -51,7 +51,7 @@ class ReleaseBatch(unittest.TestCase):
         self.root = Path(tmp.name)
         self.git("init")
         (self.root / ".github/scripts").mkdir(parents=True)
-        for script in ("release.py", "validate_skills.py"):
+        for script in ("release.py", "validate_skills.py", "badges.py"):
             shutil.copy(
                 ROOT / ".github/scripts" / script, self.root / ".github/scripts"
             )
@@ -110,6 +110,14 @@ class ReleaseBatch(unittest.TestCase):
         self.assertEqual(result.returncode == 0, ok, result.stdout + result.stderr)
         return result.stdout if ok else result.stderr
 
+    def test_detect_and_repair_stale_svg(self):
+        image = self.root / ".github/badges/a.svg"
+        original = image.read_bytes()
+        image.write_text("stale")
+        self.assertIn("--update-readme", self.cli(ok=False))
+        self.cli("--update-readme")
+        self.assertEqual(image.read_bytes(), original)
+
     def test_new_skill_catches_earlier_unreleased_content(self):
         (self.root / "skills/a/guide.md").write_text("new guide")
         self.commit()
@@ -121,6 +129,7 @@ class ReleaseBatch(unittest.TestCase):
         self.cli("--prepare")
         output = self.cli()
         self.assertIn("a-v0.10.1", output)
+        self.assertIn("v0.10.1", (self.root / ".github/badges/a.svg").read_text())
         self.assertIn("c-v0.1.0", output)
         self.assertNotIn("b-v", output)
         self.commit()
