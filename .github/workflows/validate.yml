@@ -26,9 +26,9 @@ jobs:
       - run: python .github/scripts/sync_shared.py --check
       - name: Check release versions and badges
         env:
-          BASE: ${{ github.event.pull_request.base.sha }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
-          if [[ -n "$BASE" ]]; then
+          if [[ -n "$BASE" && ! "$BASE" =~ ^0+$ ]]; then
             python .github/scripts/release.py --base "$BASE"
           else
             python .github/scripts/release.py

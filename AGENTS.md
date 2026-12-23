@@ -40,22 +40,25 @@ python3 .github/scripts/sync_shared.py --check
 
 ## Choosing versions
 
-Leave existing versions unchanged during ordinary edits. When the user asks
-for a release, apply these rules to each skill independently.
+Ordinary edits can accumulate without a version change. A requested release,
+a new skill on main or any version bump triggers a full catalog review.
 
-1. If the user names skills, limit the release to those skills. Otherwise
-   consider all changed skills.
-2. Fetch tags with `git fetch origin --tags`. Find the highest numeric
-   `<skill-name>-vX.Y.Z` tag for each skill. Compare that tag with the intended
-   release contents under `skills/<skill-name>/`, including pending edits.
-   Skip unchanged skills. Changes confined to the repository root or CI do
-   not count.
-3. **Default to a patch bump** even for new features. Use a minor or major
-   bump only when explicitly requested. Flag potential breaking changes
-   before publishing. Honor an exact requested version if it increases the
-   existing version and the tag is unused.
-4. If the intended version bump is already present, verify it and avoid
-   bumping twice. Never move or overwrite a published tag.
+1. Run `git fetch origin --tags`. Compare each skill directory, including
+   pending edits, to its own highest numeric `<skill-name>-vX.Y.Z` tag.
+   Include changes from earlier pushes. Skip unchanged skills. Root and CI
+   edits and version numbers alone do not count as skill changes.
+2. Include every changed skill by default. A named version or bump applies
+   to the named skill while all other changed skills receive a patch.
+   Restrict scope only on an explicit request such as "only release foo".
+   In that case pass `--only foo` to both commands below and put a
+   `Release-Only: foo` trailer on the final commit pushed to main.
+   Separate multiple names with spaces. Keep this trailer on the merge or
+   squash commit too. Never use it to bypass a failed completeness check.
+3. Start new skills at `0.1.0`. Default to a patch even for features.
+   Flag possible breaking changes before publishing. Apply explicit minor,
+   major or exact versions first, using a quoted `metadata.version` without
+   a leading v. Verify each increases the previous version and is unused.
+   Preserve an intended bump already present. Never move a published tag.
 
 | Request | Current | Next |
 | --- | --- | --- |
@@ -65,12 +68,12 @@ for a release, apply these rules to each skill independently.
 
 ## Publishing and verifying
 
-1. Update only the selected skills' quoted `metadata.version` values. Omit
-   the leading `v`. Refresh the root README badges and preview the version changes
-   from the repository root.
+1. Prepare missing patch bumps and README badges from the repository root.
+   Preview the full plan before committing. Resolve any missing versions
+   before pushing. CI validates the entire batch before publishing.
 
    ```sh
-   uv run --with-requirements .github/scripts/requirements.txt python .github/scripts/release.py --update-readme
+   uv run --with-requirements .github/scripts/requirements.txt python .github/scripts/release.py --prepare --base origin/main
    uv run --with-requirements .github/scripts/requirements.txt python .github/scripts/release.py --base origin/main
    ```
 

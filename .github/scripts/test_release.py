@@ -1,9 +1,12 @@
 from pathlib import Path
+import shutil
+import subprocess
+import sys
 import tempfile
 import unittest
 from zipfile import ZipFile
 
-from release import ROOT, catalog, git, package, plan, versions
+from release import ROOT, catalog, git, package, versions
 from validate_skills import skill_version
 
 
@@ -12,26 +15,6 @@ class Releases(unittest.TestCase):
         for invalid in ["v1.0.0", "1.2", "01.2.3", "1.0.0-beta", 1, None]:
             with self.assertRaises(ValueError):
                 skill_version({"metadata": {"version": invalid}})
-
-    def test_independent_bumps(self):
-        tags = {"a-v0.9.0": "abc", "a-v0.10.0": "def", "b-v2.0.0": "ghi"}
-        self.assertEqual(
-            plan(
-                {"a": "0.11.0", "b": "2.0.0", "c": "0.1.0"},
-                {"a": "0.10.0", "b": "2.0.0"},
-                tags,
-            ),
-            [("a", "a-v0.11.0", "a-v0.10.0"), ("c", "c-v0.1.0", None)],
-        )
-
-    def test_downgrade_and_reuse(self):
-        with self.assertRaises(ValueError):
-            plan({"a": "0.9.0"}, {"a": "0.10.0"}, {})
-        with self.assertRaises(ValueError):
-            plan({"a": "0.1.0"}, {}, {"a-v0.1.0": "other"})
-        self.assertEqual(
-            plan({"a": "0.1.0"}, {}, {"a-v0.1.0": git("rev-parse", "HEAD")}), []
-        )
 
     def test_badges(self):
         original = "### [a](skills/a/)\n\nDescription"
@@ -59,3 +42,124 @@ class Releases(unittest.TestCase):
                         expected | {f"{name}/LICENSE"},
                     )
                     self.assertIsNone(archive.testzip())
+
+
+class ReleaseBatch(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.git("init")
+        (self.root / ".github/scripts").mkdir(parents=True)
+        for script in ("release.py", "validate_skills.py"):
+            shutil.copy(
+                ROOT / ".github/scripts" / script, self.root / ".github/scripts"
+            )
+        self.readme = self.root / "README.md"
+        self.readme.write_text("")
+        self.add_skill("a", "0.10.0")
+        self.add_skill("b", "0.1.0")
+        self.commit()
+        self.git("tag", "a-v0.9.0")
+        self.git("tag", "a-v0.10.0")
+        self.git("tag", "-a", "b-v0.1.0", "-m", "initial")
+        self.base = self.git("rev-parse", "HEAD")
+
+    def git(self, *args):
+        return subprocess.check_output(
+            [
+                "git",
+                "-c",
+                "user.name=Test",
+                "-c",
+                "user.email=test@example.org",
+                "-c",
+                "commit.gpgsign=false",
+                "-c",
+                "tag.gpgsign=false",
+                "-c",
+                "core.hooksPath=/dev/null",
+                *args,
+            ],
+            cwd=self.root,
+            text=True,
+        ).strip()
+
+    def commit(self, message="fixture"):
+        self.git("add", ".")
+        self.git("commit", "-qm", message)
+
+    def add_skill(self, name, version):
+        folder = self.root / "skills" / name
+        folder.mkdir(parents=True)
+        (folder / "SKILL.md").write_text(
+            f'---\nname: {name}\ndescription: Test\nmetadata:\n  version: "{version}"\n---\n# {name}\n'
+        )
+        with self.readme.open("a") as f:
+            f.write(f"### [{name}](skills/{name}/)\n\nExample\n\n")
+        self.cli("--update-readme")
+
+    def cli(self, *args, ok=True):
+        base = [] if "--update-readme" in args else ["--base", self.base]
+        result = subprocess.run(
+            [sys.executable, ".github/scripts/release.py", *base, *args],
+            cwd=self.root,
+            text=True,
+            capture_output=True,
+        )
+        self.assertEqual(result.returncode == 0, ok, result.stdout + result.stderr)
+        return result.stdout if ok else result.stderr
+
+    def test_new_skill_catches_earlier_unreleased_content(self):
+        (self.root / "skills/a/guide.md").write_text("new guide")
+        self.commit()
+        self.base = self.git("rev-parse", "HEAD")
+        self.assertEqual(self.cli(), "")
+        self.add_skill("c", "0.1.0")
+        self.assertIn("0.10.1", self.cli(ok=False))
+        self.cli("--prepare")
+        self.cli("--prepare")
+        output = self.cli()
+        self.assertIn("a-v0.10.1", output)
+        self.assertIn("c-v0.1.0", output)
+        self.assertNotIn("b-v", output)
+        self.commit()
+        self.git("tag", "a-v0.10.1")
+        self.assertNotIn("a-v0.10.1", self.cli())
+        self.assertIn("c-v0.1.0", self.cli())
+
+    def test_explicit_version_and_pending_file(self):
+        a = self.root / "skills/a/SKILL.md"
+        a.write_text(a.read_text().replace("0.10.0", "1.0.0") + "Feature\n")
+        (self.root / "skills/b/new.md").write_text("pending")
+        self.cli("--update-readme")
+        self.assertIn("0.1.1", self.cli(ok=False))
+        self.cli("--prepare")
+        self.assertIn("a-v1.0.0", self.cli())
+        self.assertIn("b-v0.1.1", self.cli())
+
+    def test_only_is_explicit_and_limited_to_one_release(self):
+        for name in ("a", "b"):
+            (self.root / f"skills/{name}/guide").write_text("guide")
+        self.cli("--prepare", "--only", "b")
+        self.assertIn("0.10.1", self.cli(ok=False))
+        self.assertIn("b-v0.1.1", self.cli("--only", "b"))
+        self.commit("release b\n\nRelease-Only: b")
+        self.assertIn("b-v0.1.1", self.cli())
+        self.base = self.git("rev-parse", "HEAD")
+        self.git("tag", "b-v0.1.1")
+        self.cli("--prepare")
+        self.assertIn("a-v0.10.1", self.cli())
+
+    def test_reject_empty_bumps_downgrades_and_reused_tags(self):
+        a = self.root / "skills/a/SKILL.md"
+        original = a.read_text()
+        for version in ("0.10.1", "0.9.0"):
+            a.write_text(original.replace("0.10.0", version))
+            self.cli("--update-readme")
+            self.cli(ok=False)
+        a.write_text(original.replace("0.10.0", "0.10.1") + "Feature\n")
+        self.cli("--update-readme")
+        self.git("tag", "a-v0.10.1")
+        self.commit()
+        self.assertIn("already exists", self.cli(ok=False))
