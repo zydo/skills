@@ -31,7 +31,14 @@ From this skill's directory, preview a change with
 python3 scripts/feedback.py install path/to/skill --repo example/reports --dry-run
 ```
 
-See [SKILL.md](SKILL.md) for shared templates, CI, updates and removal.
+## Repository checks
+
+Even a repository with one skill can check its feedback instructions in CI.
+The helper's `install` command edits the skill only. Follow the
+[maintenance instructions](SKILL.md#maintain-the-installation) to configure
+a read-only audit against a reviewed template and an explicit repository.
+Keep the helper and template outside the distributed skill.
+
 The helper edits local Markdown only. Audit checks text consistency.
 Agents still need to review the destination and behavior. The instructions
 cannot enforce permissions on a host that ignores them.

@@ -54,24 +54,45 @@ and any conflicts. Leave files unchanged unless asked to fix them.
 
 ## Maintain the installation
 
-For one skill, keep only the embedded block. For a collection, reuse its
-existing generator where possible. Otherwise copy the helper into the target's
-maintenance scripts and save the output of the following command as its shared
-template. Check for path collisions before creating either file.
+Decide by maintenance context, even when there is only one skill.
+The markers delimit the block. They do not run checks.
+
+- **Standalone copy or exported ZIP** — keep only the embedded block in
+  the distributed skill. Do not bundle authoring tools or fetch templates
+  at runtime.
+- **Maintained repository** — inspect its validation and release jobs.
+  For an installation or update, wire a read-only audit into existing CI
+  even for a single skill. Reuse an equivalent check if present. For an
+  audit-only request, report missing enforcement without editing files.
+  If there is no CI or workflow edits are out of scope, document the local
+  check and report that automatic enforcement is absent.
+
+Reuse the repository's generator or validator if it checks the entire
+footer and destination. Otherwise check for path collisions, copy the
+reviewed helper to the repository's maintenance scripts outside the
+distributed skill, retain its license and render a local template from
+the trusted source. Never use the target footer as its own reference.
 
 ```sh
-python3 "$TOOL" template --repo "$REPO"
+python3 "$TOOL" template --repo "$REPO" > .github/templates/feedback.md
 ```
 
-Pass `--template FILE` to the copied helper for every operation. A rendered
-template pins the destination even in forks. In an existing Python CI job add
-a read-only check such as the following, adapting paths to the target.
-Document the matching install command for future skills in the repo's
-authoring guide. Keep changes to CI within the requested scope.
+Use the same explicit repository and `--template FILE` for all operations
+with the copied helper. Adapt paths to the actual layout. For one skill,
+target its directory directly. For a collection, audit the collection
+directory and verify discovery covers every intended skill.
 
 ```yaml
-- run: python3 .github/scripts/feedback.py audit skills --template .github/templates/feedback.md --repo OWNER/REPO
+- name: Check the skill feedback block
+  run: python3 .github/scripts/feedback.py audit path/to/skill --template .github/templates/feedback.md --repo OWNER/REPO
 ```
+
+Run this in a required validation path before packaging. CI must fail on
+a nonzero exit. Keep diffs local and never auto-install during validation.
+Document the matching install and audit commands in the authoring guide.
+In a temporary copy, test a valid block, a missing block, altered consent
+language and a redirected destination. Confirm the audit leaves files
+unchanged. Report embedded coverage and CI enforcement separately.
 
 For updates, save a reviewed copy of the **old rendered template** without
 markers before editing the source. Preview `update` with `--previous OLD`
