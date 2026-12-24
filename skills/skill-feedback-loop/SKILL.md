@@ -2,7 +2,7 @@
 name: skill-feedback-loop
 description: Add, audit, update or remove consent-based upstream feedback instructions in an Agent Skill or a collection of skills. Use when authors want installed skills to suggest verified fixes or reproducible issues, including during skill creation and CI setup.
 metadata:
-  version: "0.1.0"
+  version: "0.1.1"
 ---
 
 # Skill Feedback Loop
