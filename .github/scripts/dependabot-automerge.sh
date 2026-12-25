@@ -15,17 +15,13 @@ if [ -z "${PR:-}" ]; then
   exit 0
 fi
 
-meta=$(gh pr view "$PR" --repo "$REPO" --json state,author)
-state=$(jq -r .state <<<"$meta")
-login=$(jq -r .author.login <<<"$meta")
-
-if [ "$state" != "OPEN" ]; then
-  echo "PR #${PR} is ${state}"
-  exit 0
-fi
-
-if [ "$login" != "dependabot[bot]" ] && [ "$login" != "app/dependabot" ]; then
-  echo "PR #${PR} author is ${login}"
+meta=$(gh api "repos/$REPO/pulls/$PR")
+if ! jq -e --arg repo "$REPO" --arg sha "$SHA" '
+  .state == "open" and .draft == false and .user.login == "dependabot[bot]" and
+  .head.repo.full_name == $repo and .base.ref == "main" and
+  .head.sha == $sha and (.head.ref | startswith("dependabot/"))
+' <<<"$meta" >/dev/null; then
+  echo "PR #$PR is ineligible or its head changed"
   exit 0
 fi
 
@@ -77,17 +73,13 @@ mergeable=""
 for _ in 1 2 3 4 5 6; do
   mergeable=$(gh pr view "$PR" --repo "$REPO" --json mergeable --jq .mergeable)
   if [ "$mergeable" = "MERGEABLE" ]; then
-    if gh pr merge "$PR" --repo "$REPO" --rebase; then
+    if gh pr merge "$PR" --repo "$REPO" --rebase --match-head-commit "$SHA"; then
       echo "rebased and merged #${PR}"
-      exit 0
+    elif [ "$(gh pr view "$PR" --repo "$REPO" --json state --jq .state)" != "MERGED" ]; then
+      echo "merge failed for #${PR}"
+      exit 1
     fi
-    state=$(gh pr view "$PR" --repo "$REPO" --json state --jq .state)
-    if [ "$state" = "MERGED" ]; then
-      echo "PR #${PR} is already merged"
-      exit 0
-    fi
-    echo "merge failed for #${PR}"
-    exit 1
+    break
   fi
   if [ "$mergeable" = "CONFLICTING" ]; then
     echo "not merging: PR #${PR} has conflicts"
@@ -96,5 +88,28 @@ for _ in 1 2 3 4 5 6; do
   sleep 2
 done
 
-echo "not merging: mergeable state is still ${mergeable}"
-exit 0
+if [ "$mergeable" != "MERGEABLE" ]; then
+  echo "not merging: mergeable state is still ${mergeable}"
+  exit 0
+fi
+
+# A branch name can be reused. Delete only the merged head, even if
+# another update arrives between the ref lookup and the push.
+merged=$(gh api "repos/$REPO/pulls/$PR")
+if ! jq -e --arg sha "$SHA" --arg repo "$REPO" '
+  .merged == true and .user.login == "dependabot[bot]" and
+  .base.ref == "main" and .head.repo.full_name == $repo and
+  .head.sha == $sha and (.head.ref | startswith("dependabot/"))
+' <<<"$merged" >/dev/null; then
+  echo "No matching merged Dependabot head to remove."
+  exit 0
+fi
+ref="refs/heads/$(jq -r '.head.ref' <<<"$merged")"
+remote="$GITHUB_SERVER_URL/$REPO.git"
+git init --bare --quiet "$RUNNER_TEMP/cleanup.git"
+cd "$RUNNER_TEMP/cleanup.git"
+git config credential.helper '!gh auth git-credential'
+current=$(git ls-remote --heads "$remote" "$ref")
+if [[ "$current" == "$SHA"$'\t'"$ref" ]]; then
+  git push --force-with-lease="$ref:$SHA" "$remote" ":$ref"
+fi
