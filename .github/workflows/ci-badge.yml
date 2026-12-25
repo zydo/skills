@@ -3,7 +3,7 @@ on:
   workflow_run:
     workflows: [Validate, Tests]
     branches: [main]
-    types: [in_progress, completed]
+    types: [completed]
   workflow_dispatch:
 
 permissions:
@@ -11,7 +11,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: main-ci-badge
+  group: readme-badges
   cancel-in-progress: false
 
 jobs:
@@ -23,24 +23,27 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main
-          sparse-checkout: .github/scripts
+          sparse-checkout: |
+            .github/scripts
+            .github/badges
       - name: Render current main status
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh api "repos/$GITHUB_REPOSITORY/actions/runs?event=push&branch=main&head_sha=$(git rev-parse HEAD)" |
+          # Badge-only commits have no checks. Use the latest tested main SHA.
+          sha=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/validate.yml/runs?event=push&branch=main&per_page=1" --jq '.workflow_runs[0].head_sha')
+          test -n "$sha"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs?event=push&branch=main&head_sha=$sha" |
             python3 .github/scripts/badges.py > ci.svg
-      - name: Publish only the SVG on the badge branch
+      - name: Update changed badges on main
+        id: publish
+        shell: bash
         run: |
-          parent=()
-          if git ls-remote --exit-code origin refs/heads/ci-badge; then
-            git fetch --depth=1 origin refs/heads/ci-badge
-            if git show FETCH_HEAD:ci.svg | cmp -s - ci.svg; then exit 0; fi
-            parent=(-p FETCH_HEAD)
-          fi
+          mv ci.svg .github/badges/
+          cd .github/badges
+          git add -- ci.svg
+          if git diff --cached --quiet; then exit 0; fi
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          blob=$(git hash-object -w ci.svg)
-          tree=$(printf '100644 blob %s\tci.svg\n' "$blob" | git mktree)
-          commit=$(git commit-tree "$tree" "${parent[@]}" -m "Refresh CI status")
-          git push origin "$commit:refs/heads/ci-badge"
+          git commit -m "Refresh README badges"
+          git push origin HEAD:main

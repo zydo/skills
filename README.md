@@ -1,6 +1,6 @@
 # skills
 
-[![CI](https://raw.githubusercontent.com/zydo/skills/ci-badge/ci.svg)](https://github.com/zydo/skills/actions?query=branch%3Amain+event%3Apush) [![License: MITNC-1.0](.github/badges/license.svg)](LICENSE)
+[![CI](https://raw.githubusercontent.com/zydo/skills/main/.github/badges/ci.svg)](https://github.com/zydo/skills/actions?query=branch%3Amain+event%3Apush) [![License: MITNC-1.0](.github/badges/license.svg)](LICENSE)
 
 A personal collection of [Agent Skills](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/overview).
 
