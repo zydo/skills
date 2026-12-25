@@ -1,5 +1,3 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="57" height="22" role="img" aria-label="v0.1.1">
-  <title>v0.1.1</title>
-  <rect x=".5" y=".5" width="56" height="21" rx="6" fill="#dafbe1" stroke="#aceebb"/>
-  <text x="50%" y="15" text-anchor="middle" fill="#116329" font-family="Arial, sans-serif" font-weight="bold" font-size="12">v0.1.1</text>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="V0.1.1" width="53" height="22" viewBox="0 0 53 22">
+<title>V0.1.1</title>
+<path fill="#2563EB" transform="translate(53 0) scale(-1 1)" d="M10.2 0C5.6779 0 4.3078 0 2.865 0.8842A6 6 0 0 0 0.8842 2.865C0 4.3078 0 5.6779 0 10.2V11.8C0 16.3221 0 17.6922 0.8842 19.135A6 6 0 0 0 2.865 21.1158C4.3078 22 5.6779 22 10.2 22H28V0Z"/><path fill="#2563EB" d="M10.2 0C5.6779 0 4.3078 0 2.865 0.8842A6 6 0 0 0 0.8842 2.865C0 4.3078 0 5.6779 0 10.2V11.8C0 16.3221 0 17.6922 0.8842 19.135A6 6 0 0 0 2.865 21.1158C4.3078 22 5.6779 22 10.2 22H26V0Z"/><g text-anchor="middle" font-family="Verdana,Geneva,DejaVu Sans,sans-serif" font-size="7.85714" letter-spacing="0.864286" text-rendering="geometricPrecision"><text x="26.5" y="13.75" textLength="34.142857" lengthAdjust="spacingAndGlyphs" font-weight="700" fill="#FFFFFF">V0.1.1</text></g></svg>

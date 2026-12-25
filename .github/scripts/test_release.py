@@ -129,7 +129,7 @@ class ReleaseBatch(unittest.TestCase):
         self.cli("--prepare")
         output = self.cli()
         self.assertIn("a-v0.10.1", output)
-        self.assertIn("v0.10.1", (self.root / ".github/badges/a.svg").read_text())
+        self.assertIn("V0.10.1", (self.root / ".github/badges/a.svg").read_text())
         self.assertIn("c-v0.1.0", output)
         self.assertNotIn("b-v", output)
         self.commit()
