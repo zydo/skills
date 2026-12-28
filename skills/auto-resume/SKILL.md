@@ -79,10 +79,8 @@ A scheduler job runs `fire` every minute. For each opted-in terminal it:
    rejected or piles up, so nothing is typed. A fresh one-word request
    (`claude -p`, `codex exec`, `grok -p`, `agy -p`) tests the endpoint.
    Probes continue every two minutes by default, even when a reset time
-   appears. CC Switch proxy quota errors count as limits, including
-   localized threshold comparisons. Codex weekly and five-hour warnings
-   trigger probing when 2% or less remains. A generic HTTP 403 alone
-   does not indicate quota exhaustion.
+   appears. CC Switch quota protection counts as a limit. A warning with
+   a positive remaining balance alone does not trigger probing.
 4. **Resumes once.** When a probe gets a real answer, the screen is read
    again. The watcher sends one resume message only if it can still see
    the stall. An early recovery can therefore resume work before the

@@ -74,18 +74,8 @@ Key properties:
   boxes and limit notices sit just above the input field; chat history lives
   higher up. The position window keeps old error text from misclassifying a
   healthy session.
-## CC Switch proxy mode
-
-Auto-resume detects Codex quota exhaustion and quota protection in CC Switch
-proxy mode. It checks both the terminal and failed probe output. For localized
-messages it recognizes the proxy name, HTTP 403 or 429, and a usage comparison
-such as `99.5% ≥ 98%` or `100% >= 95%` together. The surrounding wording can
-change. Known Chinese and English protection messages also work when only part
-of the error is visible. A generic 403 alone does not trigger a resume.
-
-Codex weekly and five-hour warnings with **2% or less remaining** also start
-probing. A successful probe can trigger a resume before the estimated reset
-if the terminal still shows the warning or error. Busy sessions are skipped.
+- **CC Switch quota protection** keeps the watcher probing at the configured
+  interval. A low-balance warning alone leaves the session idle.
 
 ## Wall recognition (scripts/wall_patterns.txt)
 

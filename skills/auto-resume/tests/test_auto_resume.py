@@ -48,10 +48,7 @@ class ClassifyTests(unittest.TestCase):
         for text in (WALL_PROXY, "Official requests\npaused", WALL_PROXY + "\n" + LOW_BALANCE,
                      LOW_BALANCE.replace("2%", "0%")):
             self.assertEqual(ar.classify_screen(text), "walled")
-        for balance in ("1%", "1.5%", "2%", "2.00%"):
-            self.assertEqual(ar.classify_screen(LOW_BALANCE.replace("2%", balance)), "walled")
-        for balance in ("2.1%", "4%", "12%"):
-            self.assertEqual(ar.classify_screen(LOW_BALANCE.replace("2%", balance)), "idle")
+        self.assertEqual(ar.classify_screen(LOW_BALANCE), "idle")
         self.assertEqual(ar.classify_screen("403 Forbidden"), "idle")
         self.assertEqual(ar.classify_screen(WALL_PROXY + "\n" + BUSY), "busy")
 
@@ -259,23 +256,6 @@ class ProbeTests(unittest.TestCase):
         status, output = self._probe("", "startup warning\n" * 1000 + WALL_PROXY, 1)
         self.assertEqual(status, "limited")
         self.assertIn("quota protection", output)
-
-    def test_translated_proxy_threshold_on_screen_and_probe(self):
-        for text in (
-            "403 CC Switch: 残り枠の制限 98.0% ≥ 98%",
-            "CC-Switch 429 Kontingent ausgeschöpft: 99,5 % >= 98 %",
-            "HTTP 403 CC\nSwitch: 100%\n≧ 95%",
-            "403 CC Switch /responses 98%≥98%",
-            "CC Switch 403 100% >= 98%",
-        ):
-            with self.subTest(text=text):
-                self.assertEqual(ar.classify_screen(text), "walled")
-                self.assertEqual(self._probe("", text, 1)[0], "limited")
-                self.assertEqual(ar.classify_screen(text + "\n" + BUSY), "busy")
-        for text in ("CC Switch 403 Forbidden", "403 CC Switch 92% ≥ 98%",
-                     "CC Switch 98% ≥ 98%", "HTTP 403 100% ≥ 98%"):
-            self.assertEqual(ar.classify_screen(text), "idle")
-            self.assertEqual(self._probe("", text, 1)[0], "error")
 
     def test_other_failures_are_errors(self):
         self.assertEqual(self._probe("", "network unreachable", 2)[0], "error")
