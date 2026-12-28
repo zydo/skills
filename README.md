@@ -10,7 +10,7 @@ Each skill's README covers installation, supported platforms and details.
 
 ---
 
-### [auto-resume](skills/auto-resume/) [<img alt="auto-resume v0.1.1" align="absmiddle" src=".github/badges/auto-resume.svg">](https://github.com/zydo/skills/releases/tag/auto-resume-v0.1.1)
+### [auto-resume](skills/auto-resume/) [<img alt="auto-resume v0.1.2" align="absmiddle" src=".github/badges/auto-resume.svg">](https://github.com/zydo/skills/releases/tag/auto-resume-v0.1.2)
 
 For Claude Code, Codex CLI, Grok Build and Antigravity CLI. When a session stalls on a usage limit or an API outage, it waits until the service answers again, then has the session continue by itself.
 
