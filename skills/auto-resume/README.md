@@ -2,9 +2,8 @@
 
 Make Claude Code / Codex CLI / Grok Build / Antigravity CLI (agy) sessions that
 have stalled on a usage wall (5-hour plan limit, weekly cap, relay quota,
-gateway circuit-break, upstream outage) resume working **immediately** when the
-endpoint answers again — seconds after the reset, instead of whenever the next
-thing happens to poke the session.
+gateway circuit-break, upstream outage) resume when a probe succeeds
+and a second screen read confirms the session is still stalled.
 
 This document explains what the skill does and how it works. The operational
 instructions for AI agents (command table, ASK-USER flow, when to trigger) live
@@ -75,9 +74,18 @@ Key properties:
   boxes and limit notices sit just above the input field; chat history lives
   higher up. The position window keeps old error text from misclassifying a
   healthy session.
-- **A rejected probe consumes no quota**, so "probe every 2 minutes until the
-  wall lifts" costs essentially nothing while walled. The only real cost is one
-  "hello" request at the moment of recovery.
+## CC Switch proxy mode
+
+Auto-resume detects Codex quota exhaustion and quota protection in CC Switch
+proxy mode. It checks both the terminal and failed probe output. For localized
+messages it recognizes the proxy name, HTTP 403 or 429, and a usage comparison
+such as `99.5% ≥ 98%` or `100% >= 95%` together. The surrounding wording can
+change. Known Chinese and English protection messages also work when only part
+of the error is visible. A generic 403 alone does not trigger a resume.
+
+Codex weekly and five-hour warnings with **2% or less remaining** also start
+probing. A successful probe can trigger a resume before the estimated reset
+if the terminal still shows the warning or error. Busy sessions are skipped.
 
 ## Wall recognition (scripts/wall_patterns.txt)
 
@@ -130,10 +138,9 @@ One minimal, **fresh-context** request per agent, through the same CLI and
 authentication the session itself uses — so "probe OK" normally means "this
 session can talk now". It does not when a provider switcher has rewritten the
 CLI's settings since the session started: the fresh probe then reaches the new
-provider while the session is still on the old, walled one. Three guards cover
-that: no probe runs before a reset time the wall names, a reset time still ahead
-on the session's own screen outranks an answered probe, and a wall that comes
-back within 10 minutes of a resume lengthens the wait (8, 32, then 60 minutes):
+provider while the session is still on the old, walled one. The watcher rechecks
+the screen after a successful probe. If a wall returns within ten minutes of
+a resume, it backs off for 8, 32, then 60 minutes.
 
 | agent | probe command |
 |---|---|
@@ -153,8 +160,9 @@ back within 10 minutes of a resume lengthens the wait (8, 32, then 60 minutes):
 - **Reset-time parsing** (`parse_reset_time`): extracts the moment the wall
   names, in the shapes seen in real traffic — ISO `2026-10-20 05:55:31` (relay
   family), `resets at 7pm (Asia/Shanghai)` (named timezone), `resets Nov 17
-  6:00pm` (month/day), `in 2h 13m` (relative). With a parsed time, one probe is
-  scheduled for 20 seconds after the reset instead of probing on cadence. On a
+  6:00pm` (month/day), `2:50 PM on 2 Jan` (day/month), ISO timestamps with
+  UTC offsets and `in 2h 13m` (relative). These estimates appear in status.
+  Probes continue on cadence so early recovery is detected. On a
   screen, only the bottom 12 lines are parsed and the newest message wins,
   because a reader may return the whole scrollback. A clock time that has
   already passed there marks an old notice, not tomorrow.

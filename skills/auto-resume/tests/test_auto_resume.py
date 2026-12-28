@@ -25,6 +25,13 @@ WALL_RELAY = (
 WALL_PLAN = "Usage limit reached · limit resets 7:00pm\n\n❯ ? for shortcuts"
 WALL_CODEX = "You've hit your usage limit. Your limit will reset at 3:00 PM\n▌"
 # Antigravity CLI (agy): strings its binary shows on a quota wall.
+WALL_PROXY = (
+    "unexpected status 403 Forbidden: CC Switch local proxy failed while handling "
+    "Codex endpoint /responses. cause: Codex 官方额度保护 (quota protection): "
+    "每周 (weekly): 100.00% ≥ 98%（重置 / reset: 2027-01-02T22:50:13+00:00）。"
+    "已暂停新的官方请求"
+)
+LOW_BALANCE = "⚠ weekly limit: only 2% left · resets at 2:50 PM on 2 Jan · /status"
 WALL_AGY = "Quota limit reached\nMODEL CREDITS  Refreshes in 2h 13m\n> "
 WALL_AGY_CREDITS = "Out of credits · Upgrade to keep going\n> "
 BUSY = "✻ Cogitating… (esc to interrupt · 12 tokens · up arrow to edit)"
@@ -37,6 +44,17 @@ def wall_texts():
 
 
 class ClassifyTests(unittest.TestCase):
+    def test_proxy_protection_and_low_balance(self):
+        for text in (WALL_PROXY, "Official requests\npaused", WALL_PROXY + "\n" + LOW_BALANCE,
+                     LOW_BALANCE.replace("2%", "0%")):
+            self.assertEqual(ar.classify_screen(text), "walled")
+        for balance in ("1%", "1.5%", "2%", "2.00%"):
+            self.assertEqual(ar.classify_screen(LOW_BALANCE.replace("2%", balance)), "walled")
+        for balance in ("2.1%", "4%", "12%"):
+            self.assertEqual(ar.classify_screen(LOW_BALANCE.replace("2%", balance)), "idle")
+        self.assertEqual(ar.classify_screen("403 Forbidden"), "idle")
+        self.assertEqual(ar.classify_screen(WALL_PROXY + "\n" + BUSY), "busy")
+
     def test_every_real_wall_shape_is_walled(self):
         for text in wall_texts():
             with self.subTest(text=text[:40]):
@@ -119,6 +137,15 @@ class ParseResetTests(unittest.TestCase):
     def setUp(self):
         # 2026-11-10 12:00:00 local, so "today" boundaries are deterministic.
         self.now = time.mktime((2026, 11, 10, 12, 0, 0, -1, -1, -1))
+
+    def test_codex_year_rollover_and_proxy_offsets(self):
+        now = datetime(2026, 12, 27, 3, 6).timestamp()
+        self.assertEqual(ar.parse_reset_time(LOW_BALANCE, now, fresh=False),
+                         datetime(2027, 1, 2, 14, 50).timestamp())
+        for stamp in ("22:50:13+00:00", "22:50:13Z", "14:50:13-08:00", "14:50:13-0800"):
+            text = WALL_PROXY.replace("22:50:13+00:00", stamp)
+            self.assertEqual(ar.parse_reset_time(text, now),
+                             datetime(2027, 1, 2, 22, 50, 13, tzinfo=ZoneInfo("UTC")).timestamp())
 
     def test_iso_datetime_from_relay_messages(self):
         got = ar.parse_reset_time(
@@ -227,6 +254,28 @@ class ProbeTests(unittest.TestCase):
                      "API Error: 503 所有供应商已熔断，无可用渠道"):
             with self.subTest(text=text[:30]):
                 self.assertEqual(self._probe(text, returncode=1)[0], "limited")
+
+    def test_proxy_protection_after_verbose_startup(self):
+        status, output = self._probe("", "startup warning\n" * 1000 + WALL_PROXY, 1)
+        self.assertEqual(status, "limited")
+        self.assertIn("quota protection", output)
+
+    def test_translated_proxy_threshold_on_screen_and_probe(self):
+        for text in (
+            "403 CC Switch: 残り枠の制限 98.0% ≥ 98%",
+            "CC-Switch 429 Kontingent ausgeschöpft: 99,5 % >= 98 %",
+            "HTTP 403 CC\nSwitch: 100%\n≧ 95%",
+            "403 CC Switch /responses 98%≥98%",
+            "CC Switch 403 100% >= 98%",
+        ):
+            with self.subTest(text=text):
+                self.assertEqual(ar.classify_screen(text), "walled")
+                self.assertEqual(self._probe("", text, 1)[0], "limited")
+                self.assertEqual(ar.classify_screen(text + "\n" + BUSY), "busy")
+        for text in ("CC Switch 403 Forbidden", "403 CC Switch 92% ≥ 98%",
+                     "CC Switch 98% ≥ 98%", "HTTP 403 100% ≥ 98%"):
+            self.assertEqual(ar.classify_screen(text), "idle")
+            self.assertEqual(self._probe("", text, 1)[0], "error")
 
     def test_other_failures_are_errors(self):
         self.assertEqual(self._probe("", "network unreachable", 2)[0], "error")
@@ -342,18 +391,38 @@ class FireFlowTests(unittest.TestCase):
         self.write_entry(recheck=str(int(time.time()) - 5), state="")
         self.results["screen"] = "resets in 9h\n" + "older output\n" * 3000 + self._plan_wall(60)
         ar.fire_locked()
-        self.assertAlmostEqual(int(self.read_entry()["probe"]), time.time() + 3600, delta=90)
+        self.assertAlmostEqual(int(self.read_entry()["reset"]), time.time() + 3600, delta=90)
+        self.assertAlmostEqual(int(self.read_entry()["probe"]), time.time() + 120, delta=3)
 
-    def test_probe_ok_before_the_sessions_own_reset_types_nothing(self):
-        # A provider switch let the probe reach an endpoint the session does not use.
-        self.write_entry(probe=str(int(time.time()) - 5), state="walled")
+    def test_early_recovery_while_reset_is_still_ahead(self):
+        self.write_entry(probe="1", reset=str(int(time.time()) + 3600), state="walled")
         self.probe = ("ok", "Hello.")
         self.results["screen"] = self._plan_wall(60)
         ar.fire_locked()
-        self.assertEqual(self.sent, [])
+        ar.fire_locked()
+        self.assertEqual(len(self.sent), 1)
+        self.assertNotIn("probe", self.read_entry())
+
+    def test_proxy_protection_keeps_polling_after_nine_errors(self):
+        self.write_entry(probe="1", state="walled", perr="9")
+        self.probe = ("limited", WALL_PROXY)
+        ar.fire_locked()
         entry = self.read_entry()
-        self.assertNotIn("recheck", entry)
-        self.assertAlmostEqual(int(entry["probe"]), time.time() + 3600, delta=90)
+        self.assertNotIn("perr", entry)
+        self.assertAlmostEqual(int(entry["probe"]), time.time() + 120, delta=3)
+        self.assertEqual(self.sent, [])
+
+    def test_previous_reset_timer_is_shortened(self):
+        later = str(int(time.time()) + 3600)
+        self.write_entry(probe=later, reset=later, state="walled")
+        ar.fire_locked()
+        self.assertAlmostEqual(int(self.read_entry()["probe"]), time.time() + 120, delta=3)
+
+    def test_unreadable_screen_does_not_receive_a_resume(self):
+        self.write_entry(probe="1", state="walled")
+        ar.fire_locked()
+        self.assertEqual(self.sent, [])
+        self.assertIn("recheck", self.read_entry())
 
     def test_countdown_left_on_screen_does_not_block_after_the_reset(self):
         past = str(int(time.time()) - 30)

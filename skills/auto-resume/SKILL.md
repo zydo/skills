@@ -77,18 +77,16 @@ A scheduler job runs `fire` every minute. For each opted-in terminal it:
    excluded, since resuming would only fail again.
 3. **Probes instead of typing.** A message typed into a walled session is
    rejected or piles up, so nothing is typed. A fresh one-word request
-   (`claude -p`, `codex exec`, `grok -p`, `agy -p`) tests the endpoint. If
-   the wall names its reset time (`resets 7pm (Asia/Shanghai)`,
-   `reset at 2026-10-20 05:55:31`, `in 2h 13m`, `Refreshes in 2h 13m`), a
-   single probe is scheduled just after it; otherwise probes run on the
-   cadence. A rejected probe costs no quota. An answered probe never
-   overrides a reset time still ahead on the session's own screen: after a
-   provider switch, a probe can reach an endpoint the session does not use.
+   (`claude -p`, `codex exec`, `grok -p`, `agy -p`) tests the endpoint.
+   Probes continue every two minutes by default, even when a reset time
+   appears. CC Switch proxy quota errors count as limits, including
+   localized threshold comparisons. Codex weekly and five-hour warnings
+   trigger probing when 2% or less remains. A generic HTTP 403 alone
+   does not indicate quota exhaustion.
 4. **Resumes once.** When a probe gets a real answer, the screen is read
-   again. If the session is already running (Claude Code continues by
-   itself after plan walls), or the wall is gone because someone continued
-   by hand, nothing is typed. Otherwise one resume message is typed, usually
-   seconds after the reset. If the wall is back within 10 minutes, the next
+   again. The watcher sends one resume message only if it can still see
+   the stall. An early recovery can therefore resume work before the
+   estimated reset. If the wall is back within 10 minutes, the next
    tries wait longer (8, 32, then 60 minutes).
 
 Ten failed probes in a row (network, auth, a broken CLI) drop back to

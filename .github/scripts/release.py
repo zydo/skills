@@ -17,6 +17,21 @@ def git(*args):
     return subprocess.check_output(["git", *args], cwd=ROOT, text=True).strip()
 
 
+def ensure_base(base):
+    # A force push can leave the event's previous tip outside all fetched refs.
+    # Fetch only the exact object so the version comparison keeps its meaning.
+    if not re.fullmatch(r"[0-9a-f]{40}", base):
+        return
+    if subprocess.run(
+        ["git", "cat-file", "-e", f"{base}^{{commit}}"], cwd=ROOT,
+        stderr=subprocess.DEVNULL,
+    ).returncode:
+        try:
+            git("fetch", "--no-tags", "--no-write-fetch-head", "origin", base)
+        except subprocess.CalledProcessError as error:
+            raise SystemExit(f"Cannot fetch the previous push commit {base}") from error
+
+
 def versions():
     result = {}
     for path in sorted(SKILLS.glob("*/SKILL.md")):
@@ -231,6 +246,7 @@ def main():
             parser.error("release operations require --base")
         return
 
+    ensure_base(args.base)
     previous = {}
     files = set(git("ls-tree", "-r", "--name-only", args.base, "skills").splitlines())
     for name in current:

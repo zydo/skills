@@ -61,8 +61,12 @@
 usage limit reached
 hit your usage limit
 usage_limit_reached
-5-hour limit
-weekly limit
+# Treat 0–2% remaining as exhausted. Higher balances can accompany a real error.
+(?:5-hour|weekly) limit(?!:\s*only\s*\d+(?:[.,]\d+)?%\s+left)
+(?:5-hour|weekly) limit:\s*only\s*(?:[01](?:[.,]\d+)?|2(?:[.,]0+)?)%\s+left
+# CC Switch may wrap protection in HTTP 403 and wrap lines in the TUI.
+Codex\s*官方额度保护|quota\s+protection\s*\)?:\s*(?:每周|weekly|5h|5小时)
+已暂停新的官方请求|official\s+requests\s+paused
 limit will reset
 exhausted your usage
 grace window active

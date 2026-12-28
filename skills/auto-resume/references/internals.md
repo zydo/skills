@@ -17,10 +17,11 @@ context loads. It is wrapped in the user's own login shell (`$SHELL -lc`, or
 `/bin/sh` when that shell is not POSIX, such as fish), so it carries the
 proxy and provider exports the user's shells have and the scheduler job
 lacks. There are three outcomes:
-- `ok`: exit 0 with output. Ignored while the session's own screen names a
-  reset time that is still ahead.
-- `limited`: the reply itself reports a wall. If it names a reset time, the
-  next probe is moved to just after it.
+- `ok` requires exit 0 and nonempty stdout. A visible stall on the second
+  screen read allows one resume even before the estimated reset.
+- `limited` includes CC Switch quota protection. The watcher clears the
+  consecutive error count and probes again on cadence. Reset timestamps
+  are informational and include any explicit UTC offset.
 - `error`: anything else. Probing continues, and after ten in a row it drops
   back to watching.
 

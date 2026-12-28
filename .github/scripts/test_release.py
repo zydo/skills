@@ -110,6 +110,24 @@ class ReleaseBatch(unittest.TestCase):
         self.assertEqual(result.returncode == 0, ok, result.stdout + result.stderr)
         return result.stdout if ok else result.stderr
 
+    def test_force_push_fetches_previous_tip_without_moving_refs(self):
+        remote = self.root.parent / (self.root.name + "-origin.git")
+        self.git("clone", "-q", "--bare", ".", str(remote))
+        self.addCleanup(shutil.rmtree, remote)
+        self.git("remote", "add", "origin", str(remote))
+        head = self.base
+        self.base = self.git(
+            "--git-dir", str(remote), "commit-tree", "HEAD^{tree}", "-p", head,
+            "-m", "old tip",
+        )
+        self.assertEqual(self.cli(), "")
+        self.assertEqual(self.git("cat-file", "-t", self.base), "commit")
+        self.assertEqual(self.git("rev-parse", "HEAD"), head)
+
+    def test_unavailable_base_blocks_release(self):
+        self.base = "a" * 40
+        self.assertIn("Cannot fetch the previous push commit", self.cli(ok=False))
+
     def test_detect_and_repair_stale_svg(self):
         image = self.root / ".github/badges/a.svg"
         original = image.read_bytes()
