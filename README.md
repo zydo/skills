@@ -68,41 +68,20 @@ npx skills add zydo/skills --skill auto-resume
 npx skills add https://github.com/zydo/skills/tree/auto-resume-v0.1.0/skills/auto-resume
 ```
 
-Every release includes all skills changed since their respective latest
-tags, including when a new skill is added. Set any explicit versions first.
-The preparation command fills in missing patch bumps and refreshes badges.
-Commit the versions, README and generated SVGs in `.github/badges/` together. See [AGENTS.md](AGENTS.md)
-for explicitly scoped releases.
-
-```sh
-git fetch origin --tags
-uv run --with-requirements .github/scripts/requirements.txt python .github/scripts/release.py --prepare --base origin/main
-uv run --with-requirements .github/scripts/requirements.txt python .github/scripts/release.py --base origin/main
-```
-
-On a push to main, the [release workflow](.github/workflows/release.yml)
-publishes each changed version under `<skill-name>-vX.Y.Z`. The changelog
-uses commits touching that skill since its previous tag. Edits that leave
-the version unchanged do not create a release.
+Changing a skill's version on `main` triggers the
+[release workflow](.github/workflows/release.yml), which tags it as
+`<skill-name>-vX.Y.Z` and publishes the ZIP. See [AGENTS.md](AGENTS.md) for the
+release steps.
 
 ## Continuous integration
 
-Every push and pull request runs [catalog validation](.github/workflows/validate.yml)
-and [unit tests](.github/workflows/tests.yml). New skills need a matching directory
-and frontmatter name, both installation commands in their README, and an index
-entry above. Keep relative links inside the skill so they survive installation.
-
-Changes to the web app generator, templates or pins run [integration tests](.github/workflows/integration.yml)
-for Standard and Production with email on pull requests and on main. The full
-four-profile suite runs on Mondays at 06:17 UTC and on manual dispatch.
-
-[Weekly maintenance](.github/workflows/maintenance.yml) runs on Mondays at
-10:00 AM Pacific time (`America/Los_Angeles`) or on demand. It installs the public
-skills in a temporary project, checks
-dependencies and reports upstream versions and documentation issues in the run
-summary. External link failures and review reminders are advisory. Reference
-pages are flagged after 180 days without edits and compatibility checks after
-90 days without verification.
+- [Catalog validation](.github/workflows/validate.yml) and
+  [unit tests](.github/workflows/tests.yml) run on every push and pull request.
+  The Python helpers are tested on 3.11, the oldest supported version, and 3.15.
+- [Integration tests](.github/workflows/integration.yml) build the generated web
+  app when its generator, templates or pins change, and all four profiles weekly.
+- [Weekly maintenance](.github/workflows/maintenance.yml) tests the public
+  install, audits dependencies and reports outdated versions and documentation.
 
 ## License
 

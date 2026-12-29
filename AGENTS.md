@@ -11,6 +11,9 @@ version.
 - Include both installation commands in the skill's README, following an
   existing skill. Keep relative links inside the skill directory.
 - Include the shared feedback section using the sync command below.
+- For Python helpers, require Python 3.11 or later and add the tests to the
+  matrix in `.github/workflows/tests.yml`. When a runtime reaches end of life,
+  raise the documented minimum and the CI version together.
 - Add a heading and short description to the root README, then refresh the
   badges using the command below.
 
