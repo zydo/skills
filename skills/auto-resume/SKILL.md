@@ -2,7 +2,7 @@
 name: auto-resume
 description: Manage automatic continuation of stalled Claude Code, Codex CLI, Grok Build or Antigravity CLI sessions after a usage limit or API outage clears. Use for unattended recovery, setup, status, testing and missed stall messages. Exclude requests to continue work now or nudge on a schedule.
 metadata:
-  version: "0.1.3"
+  version: "0.1.4"
 ---
 
 # Auto-resume
