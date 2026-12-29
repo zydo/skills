@@ -6,7 +6,7 @@ commands the project itself documents (Makefile, task runner, CI workflow).
 
 ## 1. Baseline first
 
-Run everything once before any change and save the output (scratch
+Run the checks selected for this scope once before any change and save the output (scratch
 location, never committed). Later runs are compared to it: the sweep must
 add no new failures, and must say which pre-existing failures it fixed or
 left alone.
@@ -75,8 +75,8 @@ from its lockfile with an interpreter inside the declared version range.
 
 ## 3. Service-backed tests
 
-Tests that need a database, cache, queue or other service are part of the
-suite. Do not skip them as "integration only":
+For a full sweep or findings that require service-backed tests, include
+those tests in the suite. Do not skip them as "integration only":
 - Start the services locally the way the project documents (compose file,
   dev container, test fixtures that spawn a service).
 - Confirm the tests actually ran (not skipped by a missing-service guard):
@@ -141,7 +141,7 @@ attacker would:
   follow-ups on the PR being worked on too.
   Do not re-run blindly; re-run only for a demonstrated flake,
   and say so in the report.
-- Fix, re-push, re-check until green.
+- Re-check after a specific fix. Report persistent blockers.
 
 ## Per-ecosystem hints (examples only)
 

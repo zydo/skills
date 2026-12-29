@@ -18,7 +18,6 @@ With `--since REV`, compares only groups with a member changed since REV.
 
 import os
 import re
-import subprocess
 import sys
 from collections import defaultdict
 
@@ -30,17 +29,10 @@ SKIP_DIRS = {"node_modules", "vendor", "dist", "build", "target", "__pycache__",
 LANG = re.compile(r"^(?P<stem>.+?)[._](?P<lang>[a-z]{2,3}(?:[-_][A-Za-z]{2,4})?)\.md$", re.IGNORECASE)
 
 
-def markdown_files(root):
-    try:
-        out = subprocess.run(
-            ["git", "-C", root, "ls-files", "-z", "--", "*.md"],
-            capture_output=True, check=True, timeout=60,
-        ).stdout.decode()
-        files = [f for f in out.split("\0") if f]
-        if files:
-            return files
-    except (OSError, subprocess.SubprocessError):
-        pass
+def markdown_files(root, scope):
+    files = scope.files()
+    if files is not None:
+        return [f for f in files if f.endswith(".md")]
     found = []
     for dirpath, dirnames, filenames in os.walk(root):
         dirnames[:] = [d for d in dirnames if not d.startswith(".") and d not in SKIP_DIRS]
@@ -82,13 +74,18 @@ def main():
     root, since = parse_args(sys.argv[1:], USAGE)
     scope = Scope(root, since)
     groups = defaultdict(dict)
-    for f in markdown_files(root):
+    for f in markdown_files(root, scope):
         d, name = os.path.split(f)
         m = LANG.match(name)
         if m:
             groups[(d, m.group("stem"))][m.group("lang")] = f
         else:
             groups[(d, name[:-3])][""] = f
+    for rel in sorted(scope.removed):
+        directory, filename = os.path.split(rel)
+        match = LANG.match(filename)
+        if match and (directory, match["stem"]) in groups:
+            print(f"{rel}:1: translation removed, check the remaining language variants")
     for key in sorted(groups):
         variants = groups[key]
         if len(variants) < 2 or not any(scope.touches(f) for f in variants.values()):

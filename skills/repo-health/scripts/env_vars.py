@@ -111,18 +111,15 @@ LITERAL = re.compile(r"""["']([A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+)["']""")
 TEST_KNOB = re.compile(r"(^|_)TESTS?(_|$)")
 
 
-def tracked(root):
-    try:
-        out = subprocess.run(
-            ["git", "-C", root, "ls-files", "-z"], capture_output=True, check=True, timeout=60
-        ).stdout.decode("utf-8", "replace")
-        return [f for f in out.split("\0") if f and os.path.isfile(os.path.join(root, f))]
-    except (OSError, subprocess.SubprocessError):
-        found = []
-        for dirpath, dirnames, filenames in os.walk(root):
-            dirnames[:] = [d for d in dirnames if not d.startswith(".") and d not in SKIP_DIRS]
-            found += [os.path.relpath(os.path.join(dirpath, n), root) for n in filenames]
-        return found
+def tracked(root, scope):
+    files = scope.files()
+    if files is not None:
+        return files
+    found = []
+    for dirpath, dirnames, filenames in os.walk(root):
+        dirnames[:] = [d for d in dirnames if not d.startswith(".") and d not in SKIP_DIRS]
+        found += [os.path.relpath(os.path.join(dirpath, n), root) for n in filenames]
+    return found
 
 
 def platform(name):
@@ -157,7 +154,7 @@ def main():
     root, since = parse_args(sys.argv[1:], USAGE)
     scope = Scope(root, since)
     diff_names = changed_names(root, since) if since else set()
-    files = tracked(root)
+    files = tracked(root, scope)
 
     reads = {}        # name -> [(file, line)] outside tests
     test_reads = set()

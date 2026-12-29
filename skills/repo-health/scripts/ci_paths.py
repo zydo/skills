@@ -7,8 +7,8 @@ Scans tracked CI files (.github/workflows, .buildkite, .gitlab-ci*, .circleci,
 azure-pipelines*, .drone*, Jenkinsfile-adjacent YAML) for YAML list items
 that are a single path-like token: change-detection filters such as
 `paths:`, `source_file_dependencies:`, `changes:` and `only_if` lists. A path
-counts as live when any tracked file equals it or starts with it (these
-filters match by prefix) or matches it as a glob (`**/` may match zero
+counts as live when a file equals it, falls under the named directory or
+matches it as a glob (`**/` may match zero
 directories, as in GitHub Actions). Also checks the arguments of
 `hashFiles(...)` in cache `key:` lines: a missing file there is skipped
 silently, so the cache stops tracking it. Prints `file:line: message` for
@@ -24,7 +24,6 @@ the rename the original got, so check every copy.
 import fnmatch
 import os
 import re
-import subprocess
 import sys
 
 from _scope import Scope, parse_args
@@ -37,17 +36,6 @@ HASH_KEY = re.compile(r"^\s*key:.*hashFiles\(")
 HASH_ARGS = re.compile(r"hashFiles\(([^)]*)\)")
 ROOT_FILE_EXTS = {"html", "json", "toml", "yaml", "yml", "ts", "tsx", "js",
                   "mjs", "cjs", "css", "lock", "md", "sh", "py"}
-
-
-def tracked(root):
-    try:
-        out = subprocess.run(
-            ["git", "-C", root, "ls-files", "-z"], capture_output=True, check=True, timeout=60
-        ).stdout.decode()
-    except (OSError, subprocess.SubprocessError):
-        return None
-    # Git still lists unstaged deletions; inspect the current working tree.
-    return [f for f in out.split("\0") if f and os.path.lexists(os.path.join(root, f))]
 
 
 def glob_live(path, files):
@@ -63,8 +51,8 @@ def claims_repo_path(path, top):
     if "/" not in path and "." not in path:
         return False
     # A whole top-level directory can be gone (moved out of the root); keep
-    # slash paths that read as files or directories. Globs under a missing
-    # root are build outputs (artifact paths), not filters.
+    # slash paths that read as files or directories. Explicit filter blocks
+    # also get checked when the whole root has disappeared.
     root_file = "/" not in path and path.rsplit(".", 1)[-1] in ROOT_FILE_EXTS
     return head in top or ("*" not in path and (
         root_file or path.endswith("/") or re.search(r"/[^/]+\.[A-Za-z0-9]+$", path)
@@ -84,11 +72,11 @@ def candidates(line):
 def main():
     root, since = parse_args(sys.argv[1:], USAGE)
     scope = Scope(root, since)
-    files = tracked(root)
+    files = scope.files()
     if files is None:
         print("ci_paths.py: skipped: Git tracked paths are unavailable; inspect CI files manually", file=sys.stderr)
         return 0
-    top = {f.split("/", 1)[0] for f in files}
+    top = {f.split("/", 1)[0] for f in files | scope.removed}
     ci = [
         f for f in files
         if f.endswith((".yml", ".yaml"))
@@ -98,15 +86,26 @@ def main():
     for cfg in sorted(ci):
         in_cfg = scope.touches(cfg)
         with open(os.path.join(root, cfg), encoding="utf-8", errors="replace") as fh:
+            filter_indent = None
             for lineno, line in enumerate(fh, 1):
+                if not line.strip() or line.lstrip().startswith("#"):
+                    continue
+                indent = len(line) - len(line.lstrip())
+                if filter_indent is not None and indent < filter_indent:
+                    filter_indent = None
+                if not line.lstrip().startswith("-"):
+                    is_filter = re.match(r"^\s*(?:paths(?:-ignore)?|changes|source_file_dependencies):\s*(?:#.*)?$", line)
+                    filter_indent = indent if is_filter else None
                 for path, kind in candidates(line):
-                    if not claims_repo_path(path, top):
+                    if not claims_repo_path(path, top) and filter_indent is None:
                         continue
                     if "*" in path:
                         live = glob_live(path, files)
+                        lost = glob_live(path, scope.removed)
                     else:
-                        live = any(f.startswith(path) for f in files)
-                    if not live and (in_cfg or scope.lost(path.split("*", 1)[0])):
+                        live = path in files or any(f.startswith(path.rstrip("/") + "/") for f in files)
+                        lost = scope.lost(path)
+                    if not live and (in_cfg or lost):
                         print(f"{cfg}:{lineno}: {kind} `{path}` matches no tracked file")
     return 0
 

@@ -38,7 +38,6 @@ output. Links that leave the scanned root are not checked.
 import glob
 import os
 import re
-import subprocess
 import sys
 from urllib.parse import unquote
 
@@ -67,17 +66,10 @@ def has_file_ext(token):
     return bool(dot and stem and ext.lower() in FILE_EXTS)
 
 
-def tracked_markdown(root):
-    try:
-        out = subprocess.run(
-            ["git", "-C", root, "ls-files", "-z", "--", "*.md", "*.mdx", "*.markdown"],
-            capture_output=True, check=True, timeout=60,
-        ).stdout.decode()
-        files = [f for f in out.split("\0") if f]
-        if files:
-            return files
-    except (OSError, subprocess.SubprocessError):
-        pass
+def tracked_markdown(root, scope):
+    files = scope.files()
+    if files is not None:
+        return [f for f in files if f.endswith((".md", ".mdx", ".markdown"))]
     found = []
     for dirpath, dirnames, filenames in os.walk(root):
         dirnames[:] = [d for d in dirnames if not d.startswith(".") and d not in SKIP_DIRS]
@@ -244,7 +236,7 @@ def resolve_link(dest, doc_path, root):
 def main():
     root, since = parse_args(sys.argv[1:], USAGE)
     scope = Scope(root, since)
-    for doc in sorted(tracked_markdown(root)):
+    for doc in sorted(tracked_markdown(root, scope)):
         doc_path = os.path.join(root, doc)
         doc_dir = os.path.dirname(doc_path)
         try:

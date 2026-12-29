@@ -26,7 +26,6 @@ actionlint) cover more cases and YAML edge cases; run them when available.
 
 import os
 import re
-import subprocess
 import sys
 
 from _scope import Scope, parse_args
@@ -52,16 +51,6 @@ PR_HEAD_REF = re.compile(
     r"github\.event\.workflow_run\.head_(?:sha|branch)|refs/pull/"
 )
 RISKY_TRIGGER = re.compile(r"(^|[\s\[,'\"])(pull_request_target|workflow_run)\b")
-
-
-def tracked(root):
-    try:
-        out = subprocess.run(
-            ["git", "-C", root, "ls-files", "-z"], capture_output=True, check=True, timeout=60
-        ).stdout.decode("utf-8", "replace")
-    except (OSError, subprocess.SubprocessError):
-        return None
-    return [f for f in out.split("\0") if f and os.path.isfile(os.path.join(root, f))]
 
 
 def indent(line):
@@ -178,7 +167,7 @@ def check_file(lines, is_workflow, out):
 def main():
     root, since = parse_args(sys.argv[1:], USAGE)
     scope = Scope(root, since)
-    files = tracked(root)
+    files = scope.files()
     if files is None:
         print("ci_hardening.py: skipped: Git tracked paths are unavailable", file=sys.stderr)
         return 0

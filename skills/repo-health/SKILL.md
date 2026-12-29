@@ -15,7 +15,7 @@ The skill directory holds:
 
 | File | Load at |
 |---|---|
-| `references/checklist.md` | Phase 1 and Phase 2 (the finding catalog) |
+| `references/checklist.md` | Phase 1 and Phase 2 (only applicable sections of the finding catalog) |
 | `references/false-positives.md` | Phase 1, before acting on any static-analysis hit |
 | `references/verification.md` | Phase 0 (baseline pitfalls), Phase 3 (regression proof) and Phase 4 |
 | `references/pr-delivery.md` | Only when the delivery includes a PR, a PR plan or issue matching |
@@ -28,14 +28,42 @@ The skill directory holds:
 
 Scripts are read-only, print `file:line: message`, and exit 0 whether or not
 they find anything. The Python scripts take `[REPO_ROOT] [--since REV]`; with
-`--since` they keep only candidates tied to changes since REV (see Phase 0,
-step 5). Their output is a list of candidates, not findings: verify each one.
+`--since` they include nonignored untracked files alongside tracked files
+and keep only candidates tied to changes since REV (see Scope below).
+Verify each candidate before reporting a finding.
+
+## Scope
+
+Determine scope before tool installation, baseline checks or scans.
+For a focused question such as README accuracy, trace the claims through the
+relevant code, examples and CI. Use the matching checklist sections and
+helpers. Run only the commands needed to resolve those claims. Explain any
+unverified claims and report the result. Expand into service-backed tests,
+history scans or a wider audit only if requested or necessary to verify a
+specific issue.
+
+For a repository sweep or refactor cleanup, choose the range first.
+Cleanup after a named refactor, migration or branch is a change
+range; on a large repository, use one when the user's goal allows it.
+Record the base revision (`git merge-base`, the tag before the
+migration, or what the user names). Review the changed files, everything
+that refers to them (callers of renamed symbols, docs, CI filters,
+configs) and a grep for the old names; run the scripts with
+`--since <base>`. Name the range in the report.
+Honor the user's requested delivery mode. If fixes must be independent,
+record the current base SHA and create each concern's branch from that
+exact SHA, not from the preceding fix; verify each branch in isolation.
+Do not move the base by pulling again midway through the run. If part of
+the requested review or delivery is unavailable, continue with
+independent work and report the specific gap. Ask before materially
+changing the requested scope.
 
 ## First-run setup
 
-On a new machine or container, install and verify each tool the sweep needs
+Verify the tools the agreed scope needs
 (the project's language toolchain, linters, test runner, and any services the
-suite starts) before trusting a result. Do not assume PATH entries, cached
+suite starts) before trusting a result. Keep setup local to the task.
+Do not assume PATH entries, cached
 dependencies, data mounts or running services exist. A missing tool or service
 is a "setup needed" gap for the report, not a passing check. The skill path is
 the directory of the SKILL.md you loaded.
@@ -64,7 +92,7 @@ does not own these helpers. They need only Python 3 (stdlib). The project's
 own linters and tests need its pinned toolchain and services: a missing
 runner is "setup needed", not a passing check.
 
-## Start: task list
+## Start a sweep
 
 Create a task list at the start (task tool, or inline progress notes when the
 session has none) with "baseline and inventory" as the first
@@ -88,8 +116,8 @@ per deployable component, plus:
    conversation win over everything. If the delivery includes a PR, load
    `references/pr-delivery.md` now.
 3. **Baseline.** Read the project's installation instructions, then run the
-   existing linters, formatter (check mode), type checker, full test suite
-   (start local services if the suite needs them) and config validators.
+   checks relevant to the agreed scope. For a full sweep, include linters,
+   formatter (check mode), type checker, tests and config validators.
    Record every pre-existing failure. Nothing is fixed until the baseline is
    known, so the sweep is never blamed for old failures and never hides
    them. Read the baseline pitfalls in `references/verification.md` §1
@@ -102,32 +130,16 @@ per deployable component, plus:
    config files, settings classes, deployment manifests); docs (READMEs in
    every language, design docs, diagrams, inline usage text); CI workflows.
    Then complete the task list above.
-5. **Scope check.** Decide between a whole-repository sweep and a change
-   range. Cleanup after a named refactor, migration or branch is a change
-   range; on a large repository, use one when the user's goal allows it.
-   Record the base revision (`git merge-base`, the tag before the
-   migration, or what the user names). Review the changed files, everything
-   that refers to them (callers of renamed symbols, docs, CI filters,
-   configs) and a grep for the old names; run the scripts with
-   `--since <base>`. Name the range in the report.
-   Honor the user's requested delivery mode. If fixes must be independent,
-   record the current base SHA and create each concern's branch from that
-   exact SHA, not from the preceding fix; verify each branch in isolation.
-   Do not move the base by pulling again midway through the run. If part of
-   the requested review or delivery is unavailable, continue with
-   independent work and report the specific gap. Ask before materially
-   changing the requested scope.
 
 ## Phase 1: Review per component
 
-Load `references/checklist.md` and `references/false-positives.md`.
+Load applicable sections of `references/checklist.md` and `references/false-positives.md`.
 Work one component at a time. For each, apply the checklist sections:
 exposure and hardening, failure semantics, dead code and structure, naming,
-docs-vs-code drift inside the component, dependencies. Run
-`scripts/tool_hints.sh` once to see which tools fit the stack, and run the
-installed ones it names (secret scanners over the whole history,
-dependency and vulnerability audits, clone detection). Run
-`scripts/ci_hardening.py` over the CI workflows.
+docs-vs-code drift inside the component, dependencies.
+Use `scripts/tool_hints.sh` to identify relevant tools. Choose checks for the
+requested scope. Keep full-history scans for reviews that include history.
+Run `scripts/ci_hardening.py` when reviewing workflows.
 
 **Verify every candidate before fixing it:**
 - Trace a realistic path from a real caller or input to the failure. No
@@ -234,7 +246,7 @@ working-tree result or review findings.
   review follow-ups. Compare failures with the base and equivalent environment before
   editing: fix failures caused by the PR, and report unrelated baseline or
   infrastructure failures unless their repair was separately authorized.
-  Re-push and re-check the affected checks until green.
+  Re-check after a verified correction. Report a persistent blocker.
 
 ## Phase 6: Report
 

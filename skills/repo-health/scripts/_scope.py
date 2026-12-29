@@ -37,6 +37,8 @@ class Scope:
     """Which paths changed since a revision; everything is in scope without one."""
 
     def __init__(self, root, since):
+        self.root = root
+        self.untracked = set()
         self.active = since is not None
         self.changed = set()
         self.removed = set()
@@ -71,7 +73,30 @@ class Scope:
                 path = fields[i + 1]
                 (self.removed if status[0] == "D" else self.changed).add(path)
             i += 2
-        self.changed.update(f for f in others.split("\0") if f)
+        self.untracked.update(f for f in others.split("\0") if f)
+        self.changed.update(self.untracked)
+
+    def files(self):
+        """Existing Git paths, plus nonignored untracked files for a range."""
+        try:
+            out = subprocess.run(
+                ["git", "-C", self.root, "ls-files", "-z"],
+                capture_output=True, check=True, timeout=60,
+            ).stdout.decode("utf-8", "replace")
+        except (OSError, subprocess.SubprocessError):
+            if self.active:
+                sys.exit("--since: Git file inventory is unavailable")
+            return None
+        files = set()
+        for name in set(out.split("\0")) | self.untracked:
+            if not name:
+                continue
+            path = os.path.join(self.root, name)
+            if os.path.isfile(path) and not os.path.islink(path):
+                files.add(name)
+            elif not self.active and not os.path.lexists(path):
+                self.removed.add(name)
+        return files
 
     def touches(self, path):
         """True without --since, or when `path` changed in the range."""
