@@ -35,6 +35,15 @@ Honor timing constraints. The watcher cannot delay activation until a given
 time. If asked for delayed activation, leave it unchanged and explain the
 limitation. A fixed-time or periodic terminal nudge is a separate request.
 
+## Shared quota pools
+
+When explicitly asked to share probes, use `on --pool NAME` on each terminal
+that shares the same CLI, account, model quota and route. Use independent
+monitoring when that identity is uncertain. For headless callers use
+`report`, `wait` or `run` as documented in the [README](README.md).
+Use automatic retries only for authorized, repeatable commands. Avoid retrying
+a command that consumes stdin or may have committed side effects.
+
 ## Setup and testing
 
 `on`, `install` and `test` can install or refresh the scheduler. Auto-resume

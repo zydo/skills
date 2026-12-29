@@ -34,6 +34,48 @@ gh skill install zydo/skills auto-resume
   read, so walls are never seen. The same goes for GNU screen.
 - **Python:** 3.9 or later.
 
+## Shared probes and background commands
+
+Choose a separate non-secret pool name for each account, provider, endpoint,
+model quota and profile. Use the same name only when the same probe can
+actually test all participants. In particular, change the name when a proxy
+switches upstream accounts. A localhost URL cannot establish quota identity.
+The helper separates CLI types and probe command arguments automatically.
+Credentials and routing hidden in environment variables or login shells are
+not discovered. An unnamed terminal keeps its independent probe schedule.
+
+Run these examples from the skill directory. The first command opts the
+current terminal into the named pool. The other commands work without a
+terminal or scheduler.
+
+```sh
+python3 scripts/auto_resume.py on --pool team-a
+python3 scripts/auto_resume.py report --agent codex --pool team-a --error-file failure.log
+python3 scripts/auto_resume.py wait --agent codex --pool team-a --timeout 1800
+python3 scripts/auto_resume.py run --agent codex --pool team-a --retry-on-limit --max-retries 1 -- codex exec "Summarize README.md"
+```
+
+- Use `claude`, `codex`, `grok` or `agy` for `--agent`. Use `on` without
+  `--pool` to opt a terminal back into independent probing.
+- `report` reads the final 8 KiB of a failed command's diagnostics. Use a
+  dedicated file for that attempt. It returns 0 for a recognized temporary
+  failure, 1 for an unrecognized failure and 4 for a recognized auth error.
+- `wait` returns immediately for a pool without a known wall. While limited,
+  active callers elect a prober through SQLite. A report alone starts no
+  daemon. Waiters return 0 on success, 3 on timeout, 4 on probe authentication
+  failure and 130 on keyboard interruption. Invalid options return 2.
+- `run` waits before executing the command. It passes stdout through and
+  copies stderr to the caller. A failed command with a recognized wall reports
+  it to the pool. By default the original exit code is returned. Opt in to
+  bounded retries only for idempotent commands with repeatable inputs. Each
+  retry launches a fresh process. Stdin is not rewound, output from failed
+  attempts remains visible, and partial writes are not rolled back.
+  `--timeout` limits each wait, not the wrapped command. Use a queue's own
+  checkpoint and `report` / `wait` when it owns retries.
+
+A pool cannot inspect or restart an agent's private in-process subtasks.
+See [the offline comparison](benchmarks/README.md) for test boundaries.
+
 ## The problem
 
 When a coding agent hits a usage wall, the session just sits there waiting for a

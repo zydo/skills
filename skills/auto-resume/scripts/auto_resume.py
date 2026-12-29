@@ -15,6 +15,10 @@ usage: auto_resume.py [--pid N]          (no action: read-only status)
        auto_resume.py status|enable|on|disable|off [--pid N]
        auto_resume.py install [--elevated] [--probe-minutes N] [--probe-timeout N] | uninstall
        auto_resume.py test [--channel tmux|wezterm|iterm2|console | --pid N --live-input]
+       auto_resume.py on [--pid N] [--pool NAME]
+       auto_resume.py report --agent CLI --pool NAME --error-file PATH
+       auto_resume.py wait --agent CLI --pool NAME [--timeout SECONDS]
+       auto_resume.py run --agent CLI --pool NAME [--retry-on-limit] -- COMMAND ...
        auto_resume.py fire                (what the scheduler runs each minute)
 
 Wall recognition is data-driven: scripts/wall_patterns.txt holds the stall
@@ -26,6 +30,7 @@ auto-resume/patterns adds machine-local lines on top.
 from __future__ import annotations
 
 import argparse
+import quota_pool
 import json
 import os
 import platform
@@ -692,7 +697,7 @@ def route_changed(pid: int, agent: str) -> bool:
         return False
 
 
-def run_probe(agent: str) -> tuple[str, str]:
+def run_probe(agent: str, timeout_limit=None) -> tuple[str, str]:
     """("ok" | "limited" | "error", output). "ok" = the endpoint answered a
     fresh minimal request; "limited" = the reply itself reports a wall;
     "error" = anything else (network, auth, broken CLI) - keep probing, the
@@ -702,6 +707,8 @@ def run_probe(agent: str) -> tuple[str, str]:
     if resolved:
         cmd = [resolved] + cmd[1:]
     timeout = int(config()["probe_timeout_seconds"])
+    if timeout_limit is not None:
+        timeout = min(timeout, timeout_limit)
     if not WINDOWS:
         # A login shell picks up proxy/API-env exports the scheduler job lacks.
         cmd = [login_shell(), "-lc", "exec " + shlex.join(cmd)]
@@ -1222,6 +1229,10 @@ def fire_locked() -> None:
                 f["strikes"] = str(strikes)
                 wait = min(step * 4**strikes, max(step, 3600))
                 f["probe"] = str(int(now + wait))
+                if f.get("pool"):
+                    pool = quota_pool.Pool(sys.modules[__name__], agent_of(pid, f), f["pool"])
+                    pool.report(wait)
+                    f["pool_key"] = pool.key
                 hint = datetime.fromtimestamp(reset).astimezone().isoformat() if reset else "unknown"
                 log(f"{tty} (pid {pid}): wall on screen, reset estimate {hint}, "
                     f"next probe in {int(wait // 60)} min (backoff level {strikes})")
@@ -1243,7 +1254,20 @@ def fire_locked() -> None:
                 changed = True
                 continue
             agent = agent_of(pid, f)
-            outcome, text = run_probe(agent)
+            if f.get("pool"):
+                pool = quota_pool.Pool(sys.modules[__name__], agent, f["pool"])
+                if pool.key != f.get("pool_key"):
+                    # Never treat a new route's initially healthy row as a successful probe.
+                    pool.report()
+                    f["pool_key"] = pool.key
+                outcome, due = pool.poll()
+                if outcome == "pending":
+                    f["probe"] = str(int(min(due, now + 60)))
+                    changed = True
+                    continue
+                text = "shared probe " + outcome
+            else:
+                outcome, text = run_probe(agent)
             if not same_target(pid, f):
                 del sessions[pid]
                 changed = True
@@ -1382,7 +1406,7 @@ def runtime_dir() -> Path:
 
 
 def runtime_sources() -> list[Path]:
-    return [SCRIPT, SCRIPT.parent / "wall_patterns.txt"] + sorted(
+    return [SCRIPT, SCRIPT.with_name("quota_pool.py"), SCRIPT.parent / "wall_patterns.txt"] + sorted(
         p for p in TEMPLATES.glob("*") if p.is_file()
     )
 
@@ -1987,6 +2011,8 @@ def e2e_test(channel: str | None, pid: int | None) -> bool:
 
 def main() -> None:
     args = sys.argv[1:]
+    if args[:1] and args[0] in ("wait", "run", "report"):
+        sys.exit(quota_pool.cli(sys.modules[__name__], args))
     if {"-h", "--help", "help"} & set(args):
         return print(__doc__.strip())
     if args[:1] == ["_target"]:
@@ -1996,6 +2022,8 @@ def main() -> None:
     parser = argparse.ArgumentParser(allow_abbrev=False)
     if action in ("status", "enable", "disable", "test"):
         parser.add_argument("--pid", type=int)
+    if action == "enable":
+        parser.add_argument("--pool", type=quota_pool.pool_name)
     if action == "test":
         parser.add_argument("--channel", choices=("tmux", "wezterm", "iterm2", "console"))
         parser.add_argument("--live-input", action="store_true")
@@ -2070,6 +2098,10 @@ def main() -> None:
                 f["state"] = ""
                 f["recheck"] = str(int(time.time()))  # first screen read next tick
                 f.update(identity)
+                if options.pool:
+                    f["pool"] = options.pool
+                else:
+                    f.pop("pool", None)
                 if not f.get("agent"):
                     f["agent"] = agent_of(pid, {})
                 session = (os.environ.get("CLAUDE_CODE_SESSION_ID") or "")[:8]

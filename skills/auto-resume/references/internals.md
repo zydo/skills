@@ -64,6 +64,21 @@ checkout on an external drive. The job therefore runs a copy of the runtime
 files kept in `~/Library/Application Support/auto-resume/`. The copy is
 refreshed as needed by `on`, `install` or `test`. Bare calls and `status` only inspect it.
 
+## Shared state
+
+Named terminal entries store a pool label and key. The optional `quota.db`
+stores a digest of CLI, name and probe argv, status, next check, lease owner,
+expiry, recovery time and backoff count. It stores no diagnostic text.
+Keep this directory local to one user and machine.
+
+A short SQLite transaction claims a probe. The request runs outside the
+transaction. An expired owner can be replaced after the configured probe
+timeout plus ten seconds. A result from a superseded owner cannot update the
+row. Reports during an outage do not postpone the check. After a recovery,
+another wall within ten minutes backs off by factors of four up to an hour
+at the default cadence. A waiter can probe even when the scheduler is absent.
+Terminal delivery still requires a fresh identity check and a visible stall.
+
 ## Restarts
 
 Opt-ins are bound to the TUI's PID, start time and terminal. Restarting the agent (`--resume`, a
