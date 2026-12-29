@@ -49,12 +49,10 @@ terminal on a fixed schedule, which has three failure modes:
   turn is pure interference, and schedule-based typing cannot tell working from
   walled.
 
-auto-resume's answer: **only type when typing is guaranteed useful**. It watches
-the session's screen, confirms "this session is genuinely stuck on a wall", and
-then probes the endpoint with a minimal fresh-context request. While the wall
-holds, the probe is rejected and costs nothing. The moment the endpoint answers,
-the real resume nudge goes into the session. Healthy sessions pay only for a
-local screen read — no tokens, no typing, ever.
+The watcher looks for a stall near the bottom of the terminal, then
+probes the endpoint with a fresh request. Recognition is heuristic.
+Only opt in to sessions where automatic continuation is appropriate.
+Probes can use quota.
 
 ## How it works
 
@@ -84,7 +82,7 @@ the visible pane and against probe output:
 
 | Prefix | Meaning | Examples |
 |---|---|---|
-| `@` | **stall marker**: any hit means an endpoint error occurred | `api[ _-]?error` |
+| `@` | **stall marker**: any hit means an endpoint error occurred | `API Error: 503` |
 | `!` | **exclusion**: errors a fresh identical request cannot get past — never a wall | `context window`, `sensitive content`, `invalid schema` |
 | none | **known wall phrasing**: a hit on its own means walled | `usage limit reached`, `熔断`, `无可用渠道` |
 
@@ -182,9 +180,9 @@ CRs submit.
 - Scheduler: launchd agent `local.auto-resume` (macOS) / systemd user timer /
   crontab / Windows Task Scheduler, running `fire` every minute. The state
   directory is file-locked, so overlapping ticks cannot double-act.
-- Opt-ins are keyed by **TUI PID** (`~/.local/state/auto-resume/include`) and
-  die with the process — they never stick to a terminal a later session reuses.
-  Per-session fields: `tty`, `agent`, `state` (busy/idle/walled/unknown),
+- Opt-ins in `~/.local/state/auto-resume/include` bind the PID to its start time and terminal.
+  After upgrading, re-enable sessions whose old records lack the start time.
+  Per-session fields include `tty`, `started`, `agent`, `state` (busy/idle/walled/unknown),
   `probe` (next probe time), `reset` (parsed reset time), `recheck` (next screen
   read), `perr` (consecutive probe failures).
 - Behavior parameters live in `config.json`: `probe_minutes`,
@@ -202,9 +200,9 @@ when the skill lives on an external drive, a launchd-spawned python reading
 inside `open()`). So `install()` snapshots the runtime files (`auto_resume.py`,
 `wall_patterns.txt`, `templates/`) onto the boot volume at
 `~/Library/Application Support/auto-resume/`, and **the scheduler job runs the
-snapshot**. Every `status`/`on`/`install`/`test`/bare call compares the copy byte-for-byte
-and refreshes it — the checkout remains the single source of truth, and edits
-reach the running job at the next such command.
+snapshot**. `on`, `install` and `test` refresh the runtime as needed.
+Bare invocation and `status` are read-only. Use `on` for an immediate opt-in.
+Delayed activation is unsupported.
 
 ## Testing
 
@@ -221,6 +219,8 @@ reach the running job at the next such command.
 - **Official e2e**: `auto_resume.py test` makes the real scheduler job fire at
   a throwaway terminal and checks the nudge arrived; a PASS writes `verified`
   and closes the first-run ASK-USER flow on that machine.
+
+- **Live target**. Only `test --pid N --live-input` sends a real message to an existing terminal. The delivery log cannot confirm submission.
 
 ## Layout
 

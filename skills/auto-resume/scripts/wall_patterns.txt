@@ -32,9 +32,9 @@
 # Claude Code prefixes every surfaced endpoint error with "API Error:", which
 # makes the marker language-independent: unknown gateways, models and phrasings
 # are still caught by the prefix even when nothing below matches.
-@api[ _-]?error
+@(?m:^[^\w\n]*api[ _-]?error\s*:)
 @request rejected \(\d{3}\)
-@stream (error|disconnected)|connection (error|closed|refused|reset)
+@(?m:^[^\w\n]*(?:error:\s*)?(?:stream (?:error|disconnected(?: before completion)?)|connection (?:error|closed|refused|reset))(?=\s*(?:$|[:·—-])))
 @overloaded_error
 
 # --- exclusions --------------------------------------------------------------
@@ -62,7 +62,8 @@ usage limit reached
 hit your usage limit
 usage_limit_reached
 # The Codex footer can show a positive balance alongside a real error.
-(?:5-hour|weekly) limit(?!:\s*only\s+(?!0+(?:\.0+)?%)[0-9.]+%\s+left)
+hit your (?:5-hour|weekly) limit
+(?:5-hour|weekly) limit(?: reached| exceeded|:\s*(?:only\s+)?0+(?:\.0+)?%\s+left)
 # CC Switch may wrap protection in HTTP 403 and wrap lines in the TUI.
 Codex\s*官方额度保护|quota\s+protection\s*\)?:\s*(?:每周|weekly|5h|5小时)
 已暂停新的官方请求|official\s+requests\s+paused
@@ -72,7 +73,7 @@ grace window active
 exceeded your current quota
 insufficient_quota
 quota (exceeded|exhausted|will reset)
-credit balance
+credit balance (?:is )?(?:too low|insufficient|exhausted)
 insufficient (credit|balance|funds)
 billing[_ ]not[_ ]active
 your account is not active
@@ -85,17 +86,18 @@ resource[_ ]exhausted
 exhausted your capacity
 
 # --- rate limits -------------------------------------------------------------
-rate[ _-]?limit
+# Keep successful summaries about rate limiting and positive balances idle.
+rate[ _-]?limit(?:ed\b| (?:reached|exceeded|hit)\b)
+(?m:^[^\w\n]*rate[ _-]?limit\s*(?:$|[:·—-]))
 rate_limit_error
 too many requests
 request rejected \(429\)
 429.{0,40}(limit|quota|rate|too many|reject|throttl)
 
 # --- outages / capacity ------------------------------------------------------
-overloaded
+(?m:^[^\w\n]*(?:(?:error|5\d\d)[: ]+)?(?:server |model )?overloaded(?=\s*(?:$|[.:·—-])))
 can't reach the (api )?server
-bad gateway
-service unavailable
+(?m:^[^\w\n]*(?:(?:error|5\d\d)[: ]+)?(?:bad gateway|service unavailable)(?=\s*(?:$|[.:·—-])))
 no capacity available
 
 # --- gateway / router families (one-api, new-api, OpenRouter, LiteLLM, ...) --

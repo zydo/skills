@@ -1,11 +1,16 @@
 ---
 name: session-nudge
-description: Enable, disable, schedule, or check terminal keepalive nudges for Claude Code, Codex CLI, Grok Build, or Antigravity CLI (agy). Use for periodic nudges, one-time local reminders, or installing and testing their background scheduler.
+description: Enable, disable, schedule, or check terminal keepalive nudges for Claude Code, Codex CLI, Grok Build, or Antigravity CLI (agy). Use for one-time or periodic input to an agent terminal and its scheduler. Exclude personal reminders.
 metadata:
   version: "0.1.1"
 ---
 
 # Session nudge
+
+A nudge types and submits a continuation message to a coding agent.
+If the intended recipient is unclear, clarify before scheduling. For a request
+to add a one-time nudge alongside an existing recurrence, explain that this
+would replace it and confirm the replacement before changing the schedule.
 
 Run `python3 <skill-directory>/scripts/nudge.py <action> [options]` with Python
 3.11 or later. The helper manages scheduler jobs and state.
@@ -27,11 +32,12 @@ Convert intervals to whole minutes, with a minimum of one. Use local 24-hour
 tomorrow. An anchor is the first recurring delivery. `once` replaces an
 existing recurrence, and `on` clears a pending one-time delivery.
 
-For a specified terminal, use `--pid N`. If the helper lists multiple candidate
+For a specified terminal, use `--pid N` on schedule or status commands.
+Keep `test` disposable unless a live test was explicitly requested. See [setup](references/setup.md) first. If the helper lists multiple candidate
 PIDs, have the user identify the intended terminal before running a mutation.
 Opt-ins follow the TUI process. After a restart, run `on` again if the user
 wants nudges in the new process. Switching conversations within the same TUI
-keeps its opt-in.
+keeps its opt-in. Re-enable pre-upgrade records without a process start time.
 
 Report the helper's resulting state. For installation, first-run questions,
 tests, or skipped deliveries, read [setup and troubleshooting](references/setup.md).

@@ -43,7 +43,7 @@ how tests stub the endpoint.
 The state lives in `~/.local/state/auto-resume/`. On Windows it is
 `%LOCALAPPDATA%\auto-resume\`, and `AUTO_RESUME_HOME` overrides both. It
 holds:
-- `include`: one line per opted-in PID, with the fields `tty`, `agent`,
+- `include`: one line per opted-in PID, with the fields `tty`, `started`, `agent`,
   `state`, `probe`, `reset`, `recheck`, `perr`, `nudged` (last resume) and
   `strikes` (walls that came back within 10 minutes of a resume);
 - `config.json`;
@@ -62,14 +62,47 @@ session and follow `auto-resume.log`.
 launchd agents have no Removable-Volumes grant, so they cannot read a
 checkout on an external drive. The job therefore runs a copy of the runtime
 files kept in `~/Library/Application Support/auto-resume/`. The copy is
-refreshed on every `status`, `on`, `install`, `test` and bare call, so an edit to the
-skill, such as new catalog lines, reaches the running job at the next of
-those commands.
+refreshed as needed by `on`, `install` or `test`. Bare calls and `status` only inspect it.
 
 ## Restarts
 
-Opt-ins are keyed by the TUI's PID. Restarting the agent (`--resume`, a
+Opt-ins are bound to the TUI's PID, start time and terminal. Restarting the agent (`--resume`, a
 crash) ends the opt-in: `status` then reports disabled, and `on` must be run
 again. Resumed fork sessions run under a daemon pty that no multiplexer pane
 hosts, so their screen cannot be read. Plain tmux, WezTerm or iTerm2 sessions
 are the reliable setup.
+
+## When a wall was missed
+
+Extend `scripts/wall_patterns.txt` from real wording, not guesses. A pattern
+that is too broad would type into healthy sessions, and one that is never
+seen only adds noise. Sources:
+- Claude Code transcripts:
+  ```sh
+  find ~/.claude/projects -name '*.jsonl' -mtime -45 -size -30M -print0 \
+    | LC_ALL=C xargs -0 grep -h -oE 'API Error[^"\\]{0,160}' | sort -u
+  ```
+- the screen as it sits right now;
+- another CLI's own logs or the strings its binary shows.
+
+There are three kinds of line, all case-insensitive regex:
+- `@` stall markers;
+- `!` exclusions;
+- bare lines, which are known wall phrasings.
+
+Only the bottom 12 screen lines and the probe output are matched. Add
+narrowly, note the source in a comment, and prefer one general fragment over
+near-duplicates. Wording specific to one machine's relay belongs in the
+local `patterns` file in the state directory, which survives
+skill updates.
+
+On macOS the job runs a snapshot of these files. It is refreshed on the next
+authorized `on`, `install` or `test`. A status check leaves the snapshot unchanged.
+
+## When it resumed too early or too late
+
+Read `auto-resume.log` in the state directory. Each wall logs the line it
+matched and the reset time read from it, and each answered probe logs the
+reply and whether the CLI settings changed after the session started. Compare
+with the session's transcript and with the probe's own transcript, which names
+the model that answered.

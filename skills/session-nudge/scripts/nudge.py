@@ -11,7 +11,7 @@ never sticks to a terminal that a later session reuses.
 usage: nudge.py [status|enable|on|disable|off] [--every MINUTES] [--anchor-at HH:MM] [--pid N]
        nudge.py once --at HH:MM [--pid N]
        nudge.py install [--interval DEFAULT_MINUTES] [--elevated] | uninstall
-       nudge.py test [--channel tmux|wezterm|iterm2|console] [--pid N]
+       nudge.py test [--channel tmux|wezterm|iterm2|console | --pid N --live-input]
        nudge.py fire                      (what the scheduler runs each minute)
 
 Enable, once, install and test ensure the scheduler job exists and points
@@ -21,6 +21,7 @@ print prerequisite questions ("ASK-USER [...]").
 
 from __future__ import annotations
 
+import argparse
 import json
 import os
 import platform
@@ -66,8 +67,7 @@ LOCK = STATE / "lock"  # serializes fire runs and edits of the opt-in list
 DEFAULT_INTERVAL = 61
 DEFAULT_MESSAGE = (
     "[{now}] Automated nudge: continue working unless blocked on a user decision or all work "
-    "is complete. Ignore any retry-after, usage-reset-on, etc. notices in context - usage may "
-    "have reset earlier than stated; try resuming immediately. [next nudge at {next}]"
+    "is complete. Respect any active retry delay. [next nudge at {next}]"
 )
 TEST_MARKER = "session-nudge-test-target"
 AGENT_RE = re.compile(
@@ -121,7 +121,7 @@ def save_config(**changes) -> None:
 
 
 def proc(pid: int) -> dict | None:
-    """{'ppid', 'tty', 'command'} of a live process, or None. tty is None without one."""
+    """{'ppid', 'tty', 'started', 'command'} of a live process, or None. tty is None without one."""
     if WINDOWS:
         out = run(
             [
@@ -129,32 +129,54 @@ def proc(pid: int) -> dict | None:
                 "-NoProfile",
                 "-Command",
                 f"Get-CimInstance Win32_Process -Filter 'ProcessId={int(pid)}' | "
-                "Select-Object ParentProcessId,Name,CommandLine | ConvertTo-Json",
+                "Select-Object ParentProcessId,Name,CommandLine,"
+                "@{Name='Started';Expression={$_.CreationDate.ToUniversalTime().Ticks.ToString()}} | ConvertTo-Json",
             ]
         )
         try:
             p = json.loads(out.stdout)
         except ValueError:
             return None
+        if not p or not p.get("Started"):
+            return None
         # No tty notion on Windows; delivery attaches to the process's console.
         return {
             "ppid": p.get("ParentProcessId") or 0,
             "tty": "console",
+            "started": p["Started"],
             "command": p.get("CommandLine") or p.get("Name") or "",
         }
-    out = run(["ps", "-o", "ppid=,tty=,command=", "-ww", "-p", str(pid)])
-    parts = out.stdout.strip().split(None, 2)
-    if out.returncode or len(parts) < 3:
+    # Keep the start time and terminal in the same process snapshot. UTC
+    # and the C locale make the interactive and scheduled snapshots comparable.
+    out = run(["ps", "-o", "ppid=,tty=,lstart=,command=", "-ww", "-p", str(pid)],
+              env={**os.environ, "LC_ALL": "C", "TZ": "UTC0"})
+    parts = out.stdout.strip().split(None, 7)
+    if out.returncode or len(parts) != 8:
         return None
-    ppid, tty, command = parts
+    ppid, tty, *date, command = parts
+    started = "-".join(date)
     # macOS prints "??" and Linux "?" for no controlling terminal.
     tty = None if "?" in tty else (tty if tty.startswith("/dev/") else "/dev/" + tty)
-    return {"ppid": int(ppid), "tty": tty, "command": command}
+    return {"ppid": int(ppid), "tty": tty, "started": started, "command": command}
 
 
 def is_agent_tui(pid: int) -> dict | None:
     p = proc(pid)
     return p if p and p["tty"] and AGENT_RE.search(p["command"]) else None
+
+
+def same_target(pid: int, fields: dict) -> bool:
+    """An old entry without a start time cannot identify a process safely."""
+    p = is_agent_tui(pid)
+    return bool(p and fields.get("started") and p.get("started") == fields["started"]
+                and p["tty"] == fields.get("tty"))
+
+
+def target_identity(pid: int, tty: str) -> dict:
+    p = is_agent_tui(pid)
+    if not p or p["tty"] != tty or not p.get("started"):
+        raise SystemExit("Cannot verify the intended agent terminal. No opt-in saved.")
+    return {"tty": tty, "started": p["started"]}
 
 
 def claude_sessions() -> list[dict]:
@@ -340,13 +362,15 @@ def anchor_last(anchor_epoch: int, every_minutes: int) -> str:
     return str(int(anchor_epoch) - int(every_minutes) * 60)
 
 
-def schedule_once(pid: int, tty: str, at: int) -> None:
+def schedule_once(pid: int, tty: str, at: int, identity: dict | None = None) -> None:
     """Replace this TUI's recurring opt-in with one scheduled delivery."""
     with state_lock() as locked:
         if not locked:
             raise RuntimeError("The nudge state is busy; try again in a minute.")
         entries = listed()
-        entries[pid] = {"once_at": str(at), "tty": tty}
+        if identity is not None and not same_target(pid, identity):
+            raise RuntimeError("Agent terminal changed. No nudge scheduled.")
+        entries[pid] = {"once_at": str(at), **(identity or target_identity(pid, tty))}
         if not WINDOWS:
             for other in [q for q, fields in entries.items()
                           if q != pid and fields.get("tty") == tty]:
@@ -756,6 +780,10 @@ def fire_locked() -> None:
         sessions = listed()
         due, due_fields, changed = [], {}, False
         for pid, f in list(sessions.items()):
+            if not same_target(pid, f):
+                del sessions[pid]
+                changed = True
+                continue
             if "once_at" in f:
                 try:
                     at = float(f["once_at"])
@@ -790,9 +818,8 @@ def fire_locked() -> None:
     groups: dict[tuple[int, bool], dict[str, int]] = {}
     seen: set[str] = set()
     for pid in sorted(due, key=lambda q: ("once_at" in due_fields[q], every(due_fields[q]))):
-        p = is_agent_tui(pid)
-        if p:
-            key = p["tty"] if not WINDOWS else str(pid)
+        if same_target(pid, due_fields[pid]):
+            key = due_fields[pid]["tty"] if not WINDOWS else str(pid)
             if key in seen:
                 log(f"pid {pid}: terminal {key} already nudged this tick -- skipped")
                 continue
@@ -803,18 +830,25 @@ def fire_locked() -> None:
             log(f"pid {pid}: gone or not a claude/codex/grok/agy terminal -- skipped")
     stamp = datetime.now().astimezone()
     for (minutes, one_time), targets in groups.items():
-        message = cfg["message"].format(
-            now=stamp.strftime("%H:%M:%S %Z"),
-            next=("none (one-time nudge)" if one_time else
-                  (stamp + timedelta(minutes=minutes)).strftime("%H:%M:%S %Z")),
-        )
+        if all(due_fields[pid].get("test") == "disposable" for pid in targets.values()):
+            message = TEST_MARKER
+        else:
+            message = cfg["message"].format(
+                now=stamp.strftime("%H:%M:%S %Z"),
+                next=("none (one-time nudge)" if one_time else
+                      (stamp + timedelta(minutes=minutes)).strftime("%H:%M:%S %Z")),
+            )
         if WINDOWS:
             for pid in targets.values():
-                if deliver_console(pid, message):
+                if same_target(pid, due_fields[pid]) and deliver_console(pid, message):
                     delivered_pids.add(pid)
             continue
         left = dict(targets)
         for channel in (deliver_tmux, deliver_wezterm, deliver_iterm2, deliver_screen):
+            for tty, pid in list(left.items()):
+                if not same_target(pid, due_fields[pid]):
+                    del left[tty]
+                    targets.pop(tty, None)
             if left:
                 for tty in channel(left, message):
                     left.pop(tty, None)
@@ -837,12 +871,11 @@ def fire_locked() -> None:
     for pid in due:
         if pid not in sessions:
             continue
-        proc_info = is_agent_tui(pid)
-        # A gone TUI cannot be retried. A failed write keeps the old schedule
-        # so the next tick (about a minute later) tries again instead of
-        # waiting out the whole interval.
-        tty = proc_info["tty"] if proc_info else ""
-        if pid in delivered_pids or tty in sent_ttys or not proc_info:
+        if not same_target(pid, sessions[pid]):
+            del sessions[pid]
+            continue
+        tty = sessions[pid]["tty"]
+        if pid in delivered_pids or tty in sent_ttys:
             if "once_at" in sessions[pid]:
                 del sessions[pid]
             else:
@@ -906,8 +939,19 @@ def systemd_dir() -> Path:
 
 
 def crontab_lines() -> list[str]:
-    out = run(["crontab", "-l"])
-    return out.stdout.splitlines() if out.returncode == 0 else []
+    out = run(["crontab", "-l"], env={**os.environ, "LC_ALL": "C"})
+    if out.returncode == 0 and "\ufffd" not in out.stdout:
+        return out.stdout.splitlines()
+    if (out.returncode == 1 and not out.stdout and
+            re.fullmatch(r"(?:crontab: )?no crontab for \S+", out.stderr.strip())):
+        return []
+    raise SystemExit(f"Could not read crontab safely: {out.stderr.strip()}")
+
+
+def write_crontab(lines: list[str]) -> None:
+    out = run(["crontab", "-"], input="".join(line + "\n" for line in lines))
+    if out.returncode:
+        raise SystemExit(f"crontab failed: {out.stderr.strip()}")
 
 
 def installed() -> bool:
@@ -978,9 +1022,7 @@ def install() -> str:
         lines = [line for line in crontab_lines() if not line.endswith(CRON_MARK)] + [
             render("crontab.txt").strip()
         ]
-        out = run(["crontab", "-"], input="\n".join(lines) + "\n")
-        if out.returncode:
-            raise SystemExit(f"crontab failed: {out.stderr.strip()}")
+        write_crontab(lines)
         return "crontab entry"
     with tempfile.TemporaryDirectory() as tmp:
         xml = Path(tmp) / "task.xml"
@@ -1006,8 +1048,10 @@ def uninstall() -> str:
                 p.unlink()
         run(["systemctl", "--user", "daemon-reload"])
     elif b == "cron":
-        lines = [line for line in crontab_lines() if not line.endswith(CRON_MARK)]
-        run(["crontab", "-"], input="\n".join(lines) + "\n" if lines else "")
+        current = crontab_lines()
+        lines = [line for line in current if not line.endswith(CRON_MARK)]
+        if lines != current:
+            write_crontab(lines)
     else:
         run(["schtasks", "/Delete", "/TN", NAME, "/F"])
     return f"Removed the {b} job; opt-ins and log stay in {STATE}."
@@ -1068,7 +1112,7 @@ def q_macos_automation() -> str:
             ("Ready / allowed", "run `nudge.py test`"),
             (
                 "No prompt appeared",
-                "check the Automation list together; `tccutil reset AppleEvents` "
+                "check the Automation list together. Only with separate approval, `tccutil reset AppleEvents` "
                 "makes macOS ask again, then rerun `nudge.py test`",
             ),
         ],
@@ -1195,10 +1239,8 @@ def failure_questions(log_text: str) -> list[str]:
 
 def print_questions(qs: list[str], title: str) -> None:
     if qs:
-        print(
-            f"{title}: ask the user each question below, act on the answer, then run "
-            "`nudge.py test` until it passes."
-        )
+        print(f"{title}: resolve the relevant prerequisites before retrying. "
+              "Stop if the same problem persists.")
         print("\n".join(qs))
     else:
         print(
@@ -1357,14 +1399,19 @@ def e2e_test(channel: str | None, pid: int | None) -> bool:
             return False
         pid = int(m.group(1))
     try:
-        TEST_REQUEST.write_text(f"{pid} test\n")
+        target = p if result is None else is_agent_tui(pid)
+        if not target or not target.get("started"):
+            print("Cannot verify the test terminal.")
+            return False
+        kind = "disposable" if result else "live"
+        TEST_REQUEST.write_text(f"{pid} tty={target['tty']} started={target['started']} test={kind}\n")
         how = "triggered" if trigger_now() else "waiting for the next cron minute"
         print(
             f"Test target pid {pid} via {channel or 'existing terminal'}; {b} job {how}..."
         )
         if result:
             ok = bool(
-                wait_for(result, r"line .*Automated nudge", 90 if b == "cron" else 30)
+                wait_for(result, rf"line {TEST_MARKER}", 90 if b == "cron" else 30)
             )
             # The job logs "sent" only after its trailing CR; close the
             # terminal after that.
@@ -1384,18 +1431,19 @@ def e2e_test(channel: str | None, pid: int | None) -> bool:
         if result and result.exists():
             result.unlink()
     tail = LOG.read_text()[log_start:].strip() if LOG.exists() else ""
-    print(
-        "PASS: the scheduled job typed the nudge and it was submitted."
-        if ok
-        else "FAIL: no nudge arrived."
-    )
+    if not ok:
+        print("FAIL: no delivery confirmed.")
+    elif result is None:
+        print("Delivery logged for the live terminal. Submission is unverified.")
+    else:
+        print("PASS: the disposable target received and submitted the message.")
     if tail:
         print("log:\n  " + tail.replace("\n", "\n  "))
-    if ok:
+    if ok and result is not None:
         VERIFIED.write_text(
             f"{datetime.now():%Y-%m-%d %H:%M:%S} {b} {channel or 'existing terminal'}\n"
         )
-    else:
+    elif not ok:
         print_questions(failure_questions(tail), "To fix")
     return ok
 
@@ -1407,34 +1455,49 @@ def main() -> None:
     args = sys.argv[1:]
     if {"-h", "--help", "help"} & set(args):
         return print(__doc__.strip())
-    action = args[0] if args and not args[0].startswith("-") else "status"
-
-    def opt(name: str) -> str | None:
-        if name not in args:
-            return None
-        try:
-            return args[args.index(name) + 1]
-        except IndexError:
-            sys.exit(f"{name} needs a value")
-
-    if action == "_target":
+    if args[:1] == ["_target"]:
         return test_target(args[1])
+    action = args.pop(0) if args and not args[0].startswith("-") else "status"
+    action = {"on": "enable", "off": "disable"}.get(action, action)
+    parser = argparse.ArgumentParser(allow_abbrev=False)
+    if action in ("status", "enable", "disable", "test", "once"):
+        parser.add_argument("--pid", type=int)
+    if action == "test":
+        parser.add_argument("--channel", choices=("tmux", "wezterm", "iterm2", "console"))
+        parser.add_argument("--live-input", action="store_true")
+    if action == "install":
+        parser.add_argument("--elevated", action="store_true")
+        parser.add_argument("--interval", type=int)
+    if action == "enable":
+        parser.add_argument("--every")
+        parser.add_argument("--anchor-at")
+    if action == "once":
+        parser.add_argument("--at", required=True)
+    options = parser.parse_args(args)
+    pid = getattr(options, "pid", None)
+    if pid is not None and pid < 1:
+        parser.error("--pid must be positive")
+    if action == "test":
+        if bool(pid) != options.live_input or (pid and options.channel):
+            parser.error("use a disposable channel or explicitly authorize --pid N --live-input")
+        if not installed():
+            print(f"Scheduler job was missing or out of date; installed {install()}.")
+        sys.exit(0 if e2e_test(options.channel, pid) else 1)
     if action == "fire":
         return fire()
     if action == "uninstall":
         return print(uninstall())
 
-    pid = opt("--pid")
-    if pid is not None and not pid.isdigit():
-        sys.exit("--pid needs a number")
-    pid = int(pid) if pid else None
-
     if action == "install":
-        interval = opt("--interval")
-        if interval:
-            save_config(interval_minutes=int(interval))
-        if "--elevated" in args:
-            save_config(elevated=True)
+        changes = {}
+        if options.elevated:
+            changes["elevated"] = True
+        if options.interval is not None:
+            if options.interval < 1:
+                parser.error("--interval must be positive")
+            changes["interval_minutes"] = options.interval
+        if changes:
+            save_config(**changes)
         print(
             f"Installed {install()}; default pace for new opt-ins: every "
             f"{config()['interval_minutes']} min."
@@ -1443,36 +1506,25 @@ def main() -> None:
             print_questions(setup_questions(), "First-run setup")
         return
 
-    action = {"on": "enable", "off": "disable"}.get(action, action)
-    if action == "test":
-        if not installed():
-            print(f"Scheduler job was missing or out of date; installed {install()}.")
-        sys.exit(0 if e2e_test(opt("--channel"), pid) else 1)
     once_at = None
     if action == "once":
-        at = opt("--at")
-        if not at:
-            sys.exit("once needs --at HH:MM (local time)")
+        at = options.at
         try:
             once_at = next_local_time(at)
         except ValueError as error:
             sys.exit(str(error))
     if action not in ("status", "enable", "disable", "once"):
         sys.exit(__doc__.strip())
-    if action in ("enable", "once"):
-        ensure_installed()
     if action == "status" and not installed():
         print("The scheduler job is missing or out of date.")
 
-    pace = opt("--every")
+    pace = getattr(options, "every", None)
     if pace is not None and not (pace.isdigit() and int(pace) >= 1):
         sys.exit("--every needs a whole number of minutes, at least 1")
 
-    anchor_at = opt("--anchor-at")
+    anchor_at = getattr(options, "anchor_at", None)
     anchor_epoch = None
     if anchor_at is not None:
-        if action != "enable":
-            sys.exit("--anchor-at works with on/enable")
         try:
             anchor_epoch = next_local_time(anchor_at)
         except ValueError as error:
@@ -1483,9 +1535,12 @@ def main() -> None:
     if not found:
         return
     pid, tty = found
+    if action in ("enable", "once"):
+        identity = target_identity(pid, tty)
+        ensure_installed()
     if action == "once":
         try:
-            schedule_once(pid, tty, once_at)
+            schedule_once(pid, tty, once_at, identity)
         except RuntimeError as error:
             sys.exit(str(error))
         when = datetime.fromtimestamp(once_at).astimezone().strftime("%Y-%m-%d %H:%M %Z")
@@ -1497,14 +1552,18 @@ def main() -> None:
                 sys.exit("The nudge state is busy (a delivery is running); try again in a minute.")
             entries = listed()
             if action == "enable":
+                if not same_target(pid, identity):
+                    sys.exit("Agent terminal changed. No opt-in saved.")
                 f = entries.get(pid, {})
+                if any(f.get(k) != v for k, v in identity.items()):
+                    f = {}
                 f.pop("once_at", None)
                 f["every"] = pace or f.get("every") or str(config()["interval_minutes"])
                 if anchor_epoch is not None:
                     f["last"] = anchor_last(anchor_epoch, int(f["every"]))
                 else:
                     f.setdefault("last", str(int(time.time())))  # first nudge one interval from now
-                f["tty"] = tty
+                f.update(identity)
                 session = (os.environ.get("CLAUDE_CODE_SESSION_ID") or "")[:8]
                 if session:
                     f["session"] = session
@@ -1518,6 +1577,8 @@ def main() -> None:
                 entries.pop(pid, None)
             write_listed(entries)
     f = listed().get(pid)
+    if f and not same_target(pid, f):
+        f = None
     p = proc(pid)
     cmd = (p or {}).get("command", "")
     exe = (

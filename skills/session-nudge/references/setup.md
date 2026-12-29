@@ -21,10 +21,11 @@ prerequisite and the saved opt-in state.
 ## Verify delivery
 
 `test` uses a disposable tmux, WezTerm, iTerm2, or Windows console target.
-A pass verifies delivery to that target. `test --pid N` sends real input to an
+A pass verifies delivery to that target. `test --pid N --live-input` sends real input to an
 existing agent terminal and checks the scheduler's delivery log. Use it only
 when the user has authorized a live test in that terminal. A permission
-prompt may consume the input.
+prompt may consume the input. Verify the terminal is ready first. The log
+cannot confirm submission. Only a disposable test marks setup verified.
 
 The backend is launchd on macOS, a systemd user timer or cron on Linux, and
 Task Scheduler on Windows. It checks opt-ins every minute. Inspect

@@ -40,12 +40,14 @@ Talk to the agent in plain language. For example:
 - "turn on session nudge"
 - "nudge this session every 20 minutes"
 - "nudge every 30 minutes starting at 14:00"
-- "remind me once at 16:30"
+- "nudge this Codex terminal once at 16:30"
 - "turn it off"
 - "is it on?"
 - "test that it works"
 
-Opt-ins follow the agent process. After the agent restarts, turn it on again
+A one-time nudge replaces any recurring schedule for the same session.
+Opt-ins follow the PID, start time and terminal. Re-enable old records
+that lack a start time after an upgrade. After the agent restarts, turn it on again
 for the new session.
 
 ## How it works
@@ -54,7 +56,7 @@ A scheduler job runs `scripts/nudge.py fire` every minute. It types the nudge
 into each opted-in session that is due, either at its own interval or at a
 one-time moment.
 
-The first run installs the job. It also asks about any missing prerequisite,
+A bare invocation or status check is read-only. The first opt-in installs the job. It also asks about any missing prerequisite,
 such as a macOS Automation permission, Linux lingering or Windows elevation.
 A `test` then checks delivery end to end in a throwaway terminal.
 

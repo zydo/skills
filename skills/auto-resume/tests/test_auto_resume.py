@@ -95,6 +95,12 @@ class ClassifyTests(unittest.TestCase):
         self.assertEqual(ar.classify_screen(None), "unknown")
         self.assertEqual(ar.classify_screen("\n\n\n"), "unknown")
 
+    def test_stream_disconnect_and_draft(self):
+        error = "■ stream disconnected before completion: error sending request"
+        self.assertEqual(ar.classify_screen(error), "walled")
+        for prompt in ("❯", "›", "▌"):
+            self.assertEqual(ar.classify_screen(error + "\n" + prompt + " wait"), "busy")
+
     def test_network_outage_counts_as_a_wall(self):
         self.assertEqual(
             ar.classify_screen(
@@ -220,7 +226,7 @@ class ProbeTests(unittest.TestCase):
                     "command": f"/opt/homebrew/bin/{pid} --flag"}
         self.assertEqual(ar.agent_of(1, {"agent": "codex"}), "codex")
         with patch.object(ar, "proc", side_effect=lambda p: {
-                "ppid": 1, "tty": "/dev/ttys001", "command": "claude --resume x"}):
+                "ppid": 1, "tty": "/dev/ttys001", "started": "42", "command": "claude --resume x"}):
             self.assertEqual(ar.agent_of(2, {}), "claude")
         with patch.object(ar, "proc", side_effect=lambda p: {
                 "ppid": 1, "tty": "/dev/ttys001",
@@ -298,9 +304,9 @@ class FireFlowTests(unittest.TestCase):
                 "probe_command": "", "message": "[{now}] resume {next}"}),
             patch.object(ar, "log", lambda *_: None),
             patch.object(ar, "proc", return_value={
-                "ppid": 1, "tty": "/dev/ttys001", "command": "claude --resume x"}),
+                "ppid": 1, "tty": "/dev/ttys001", "started": "42", "command": "claude --resume x"}),
             patch.object(ar, "is_agent_tui", return_value={
-                "ppid": 1, "tty": "/dev/ttys001", "command": "claude --resume x"}),
+                "ppid": 1, "tty": "/dev/ttys001", "started": "42", "command": "claude --resume x"}),
             patch.object(ar, "read_screens", side_effect=self._screens),
             patch.object(ar, "run_probe", side_effect=self._probe_stub),
             patch.object(ar.shutil, "which", return_value=None),
@@ -330,10 +336,37 @@ class FireFlowTests(unittest.TestCase):
         return set(targets)
 
     def write_entry(self, **fields):
-        ar.write_listed({4242: {"tty": "/dev/ttys001", "agent": "claude", **fields}})
+        ar.write_listed({4242: {"tty": "/dev/ttys001", "agent": "claude", "started": "42", **fields}})
 
     def read_entry(self):
         return ar.listed().get(4242, {})
+
+    def test_healthy_prose_never_starts_a_probe(self):
+        for screen in ("Added rate limit tests. All 12 tests passed.",
+                       "Your credit balance is $35.00.", "The connection error was fixed.",
+                       "I fixed the API error.", "Weekly limit: 67% remaining",
+                       "Updated the service unavailable page.", "Rate limit tests passed"):
+            with self.subTest(screen=screen), patch.object(ar.time, "time", return_value=1000) as clock:
+                self.write_entry(recheck="1")
+                self.results["screen"] = screen + "\n› "
+                ar.fire_locked()
+                clock.return_value += 121
+                ar.fire_locked()
+                ar.run_probe.assert_not_called()
+                self.assertNotIn("probe", self.read_entry())
+                self.assertFalse(self.sent)
+
+    def test_process_replaced_during_probe(self):
+        self.write_entry(probe="1")
+        self.results["screen"] = WALL_RELAY
+        def replace_process(agent):
+            ar.is_agent_tui.return_value["started"] = "43"
+            return "ok", "hello"
+        with patch.object(ar, "run_probe", side_effect=replace_process):
+            ar.fire_locked()
+        ar.read_screens.assert_not_called()
+        self.assertFalse(self.sent)
+        self.assertEqual(ar.listed(), {})
 
     def test_first_read_schedules_probe_without_typing(self):
         self.write_entry(recheck=str(int(time.time()) - 5), state="")
@@ -524,16 +557,16 @@ class DeliveryTests(unittest.TestCase):
                     "message": "[{now}] resume {next}"}))
                 stack.enter_context(patch.object(ar, "log", lambda *_: None))
                 stack.enter_context(patch.object(ar, "proc", return_value={
-                    "ppid": 1, "tty": "/dev/ttys001", "command": "claude"}))
+                    "ppid": 1, "tty": "/dev/ttys001", "started": "42", "command": "claude"}))
                 stack.enter_context(patch.object(ar, "is_agent_tui", return_value={
-                    "ppid": 1, "tty": "/dev/ttys001", "command": "claude"}))
+                    "ppid": 1, "tty": "/dev/ttys001", "started": "42", "command": "claude"}))
                 stack.enter_context(patch.object(
                     ar, "deliver_iterm2",
                     side_effect=lambda targets, msg: (sent.append(msg), set(targets))[1]))
                 stack.enter_context(patch.object(ar, "deliver_tmux", return_value=set()))
                 stack.enter_context(patch.object(ar, "deliver_wezterm", return_value=set()))
                 stack.enter_context(patch.object(ar, "deliver_screen", return_value=set()))
-                ar.TEST_REQUEST.write_text("4242 test\n4243 test\n")
+                ar.TEST_REQUEST.write_text("4242 tty=/dev/ttys001 started=42\n4243 tty=/dev/ttys001 started=42\n")
                 ar.fire_locked()
         self.assertEqual(len(sent), 1)
         self.assertRegex(sent[0], r"^\[\d\d:\d\d:\d\d [A-Z]+\] resume")
@@ -607,7 +640,7 @@ class LoginShellTests(unittest.TestCase):
 
 
 class DefaultActionTests(unittest.TestCase):
-    """A call without an action opts in once and never resets a running watch."""
+    """Calls without an action never mutate the scheduler or a running watch."""
 
     def _run(self, *args):
         out = io.StringIO()
@@ -615,26 +648,50 @@ class DefaultActionTests(unittest.TestCase):
             ar.main()
         return out.getvalue()
 
-    def test_bare_call_turns_on_then_only_reports(self):
+    def test_delayed_enable_does_not_install_or_enable(self):
+        with patch.object(ar, "ensure_installed") as ensure, patch.object(ar, "find_target") as target:
+            with self.assertRaises(SystemExit):
+                self._run("on", "--at", "10:45")
+        ensure.assert_not_called()
+        target.assert_not_called()
+
+    def test_status_check_does_not_refresh_macos_snapshot(self):
+        with tempfile.TemporaryDirectory() as temp, ExitStack() as stack:
+            plist = Path(temp) / "launchd.plist"
+            plist.write_text("old")
+            stack.enter_context(patch.object(ar, "SYSTEM", "Darwin"))
+            stack.enter_context(patch.object(ar, "launchd_plist", return_value=plist))
+            stack.enter_context(patch.object(ar, "runtime_dir", return_value=Path(temp)))
+            stack.enter_context(patch.object(ar, "find_target", return_value=None))
+            sync = stack.enter_context(patch.object(ar, "sync_runtime_copy"))
+            self._run("status")
+            sync.assert_not_called()
+            self.assertEqual(list(Path(temp).iterdir()), [plist])
+
+    def test_bare_call_is_read_only(self):
         with tempfile.TemporaryDirectory() as tmp, ExitStack() as stack:
             state = Path(tmp)
-            proc = {"tty": "/dev/ttys999", "command": "claude"}
+            proc = {"tty": "/dev/ttys999", "command": "claude", "started": "42"}
             for name, value in (("STATE", state), ("INCLUDE", state / "include"),
                                 ("LOCK", state / "lock"), ("CONFIG", state / "config.json"),
-                                ("ensure_installed", lambda: None),
+                                ("installed", lambda: False),
+                                ("install", lambda: self.fail("unexpected install")),
                                 ("find_target", lambda pid: (pid or 4242, "/dev/ttys999")),
                                 ("agent_of", lambda *a: "claude"),
                                 ("proc", lambda pid: proc)):
                 stack.enter_context(patch.object(ar, name, value))
             self.assertIn("disabled", self._run("status"))
-            self.assertIn("enabled", self._run())
+            self.assertIn("disabled", self._run())
+            self.assertEqual(list(state.iterdir()), [])
+            with patch.object(ar, "ensure_installed"):
+                self.assertIn("enabled", self._run("on"))
             entries = ar.listed()
             entries[4242].update(state="walled", probe="1900000000")
             ar.write_listed(entries)
             self.assertIn("next probe", self._run())
             self.assertEqual(ar.listed()[4242]["probe"], "1900000000")
             self.assertIn("disabled", self._run("off"))
-            self.assertIn("enabled", self._run("--pid", "4242"))
+            self.assertIn("disabled", self._run("--pid", "4242"))
 
 
 if __name__ == "__main__":

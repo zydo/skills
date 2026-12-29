@@ -105,7 +105,7 @@ class OneTimeNudgeTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix="session-nudge-") as temp:
             state = Path(temp)
             include = state / "include"
-            process = {"ppid": 1, "tty": tty, "command": "codex --yolo"}
+            process = {"ppid": 1, "tty": tty, "started": "42", "command": "codex --yolo"}
             config = {"interval_minutes": 61, "message": "{now}: next {next}"}
             with ExitStack() as stack:
                 stack.enter_context(patch.object(nudge, "STATE", state))
@@ -135,7 +135,7 @@ class OneTimeNudgeTests(unittest.TestCase):
                 "interval_minutes": 61,
                 "message": "[{now}] Automated nudge; next {next}",
             }
-            process = {"ppid": 1, "tty": tty, "command": "codex --yolo"}
+            process = {"ppid": 1, "tty": tty, "started": "42", "command": "codex --yolo"}
             sent = []
             with ExitStack() as stack:
                 stack.enter_context(patch.object(nudge, "STATE", state))
@@ -171,7 +171,7 @@ class FailedDeliveryKeepsScheduleTests(unittest.TestCase):
             state = Path(temp)
             include = state / "include"
             pid, tty = 90636, "/dev/ttys018"
-            process = {"ppid": 1, "tty": tty, "command": "claude"}
+            process = {"ppid": 1, "tty": tty, "started": "42", "command": "claude"}
             with ExitStack() as stack:
                 stack.enter_context(patch.object(nudge, "STATE", state))
                 stack.enter_context(patch.object(nudge, "INCLUDE", include))
@@ -200,7 +200,7 @@ class FailedDeliveryKeepsScheduleTests(unittest.TestCase):
             state = Path(temp)
             include = state / "include"
             pid, tty = 90636, "/dev/ttys018"
-            process = {"ppid": 1, "tty": tty, "command": "claude"}
+            process = {"ppid": 1, "tty": tty, "started": "42", "command": "claude"}
             calls = {"n": 0}
 
             def deliver(targets, message):
