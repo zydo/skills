@@ -294,7 +294,9 @@ def main():
                         git("rev-parse", "HEAD"),
                         "--title",
                         tag,
-                        "--latest=false",
+                        # GitHub lists same-day tags in reverse name order, so the
+                        # last skill of a batch heads the releases page.
+                        f"--latest={str(name == list(pending)[-1]).lower()}",
                         "--notes-file",
                         "-",
                     ],

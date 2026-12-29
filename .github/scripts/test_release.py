@@ -1,9 +1,11 @@
+import os
 from pathlib import Path
 import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from zipfile import ZipFile
 
 from release import ROOT, catalog, git, package, versions
@@ -177,6 +179,29 @@ class ReleaseBatch(unittest.TestCase):
         self.git("tag", "b-v0.1.1")
         self.cli("--prepare")
         self.assertIn("a-v0.10.1", self.cli())
+
+    def test_publish_marks_only_the_last_skill_latest(self):
+        shutil.copy(ROOT / "LICENSE", self.root)
+        for name in ("a", "b"):
+            (self.root / f"skills/{name}/guide").write_text("guide")
+        self.cli("--prepare")
+        self.commit()
+        # Stand in for gh so the test never publishes anything.
+        bin_dir = self.root.parent / (self.root.name + "-bin")
+        bin_dir.mkdir()
+        self.addCleanup(shutil.rmtree, bin_dir)
+        log = bin_dir / "log"
+        gh = bin_dir / "gh"
+        gh.write_text(f'#!/bin/sh\necho "$@" >> "{log}"\n')
+        gh.chmod(0o755)
+        path = f"{bin_dir}{os.pathsep}{os.environ['PATH']}"
+        with mock.patch.dict(os.environ, PATH=path):
+            self.cli("--publish")
+        first, last = log.read_text().splitlines()
+        self.assertIn("release create a-v0.10.1", first)
+        self.assertIn("--latest=false", first)
+        self.assertIn("release create b-v0.1.1", last)
+        self.assertIn("--latest=true", last)
 
     def test_reject_empty_bumps_downgrades_and_reused_tags(self):
         a = self.root / "skills/a/SKILL.md"
