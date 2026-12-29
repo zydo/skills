@@ -30,7 +30,7 @@ async function main(): Promise<void> {
 // if email
   await boss.work(
     EMAIL_QUEUE,
-    { includeMetadata:true, batchSize: 1, localConcurrency: 2 }, // sized to the Resend limit (R13)
+    { includeMetadata:true, batchSize: 1, localConcurrency: 2 }, // The shared database gate enforces R13.
     wrapJob(EMAIL_QUEUE, handleEmailJob),
   );
 

@@ -5,6 +5,9 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   test: {
     environment: "node",
+// if db
+    setupFiles: ["./scripts/test-database.mjs"],
+// endif
     fileParallelism: false, // tests share one database; keep runs serial
     testTimeout: 30_000,
   },

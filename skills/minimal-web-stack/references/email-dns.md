@@ -44,7 +44,11 @@ resolution only — no proxy by default. Sending domain on a dedicated subdomain
 
 ## Templates
 
-- `assets/templates/src/lib/email.ts` — queue-based sending
+- `assets/templates/src/lib/email.ts` paces workers sharing one database with
+  a single `email_throttle` row. Adjust the 100 ms spacing to the team's
+  actual budget, accounting for senders outside this database. A 429 sets
+  a shared cooldown and schedules a delayed job with the same provider key
+  and one fewer remaining retry. Exhausted retries use the dead-letter queue.
 - `assets/templates/render.yaml` — `RESEND_API_KEY` on the worker service only with --email
 
 ## Known traps

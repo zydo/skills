@@ -78,8 +78,13 @@ for (const file of fs.readdirSync(root, { recursive: true })) {
     )
   )
     continue;
-  if (!email && /^(src\/lib|test)\/email/.test(name)) continue;
+  if (!email && /^(?:src\/(?:lib|modules)\/email|test\/email|drizzle\/(?:meta\/)?0001_)/.test(name)) continue;
   let data = render(fs.readFileSync(src, "utf8"));
+  if (!email && name === "drizzle/meta/_journal.json") {
+    const journal = JSON.parse(data);
+    journal.entries = journal.entries.filter((m) => m.tag !== "0001_email_throttle");
+    data = JSON.stringify(journal, null, 2);
+  }
   if (name === "package.json") {
     const pkg = JSON.parse(data);
     pkg.minimalWebStack = { profile, ...features };
@@ -136,7 +141,7 @@ for (const file of fs.readdirSync(root, { recursive: true })) {
       );
   if (!db && name === "src/app/api/health/route.ts")
     data = "export async function GET(){return Response.json({ok:true});}\n";
-  if (!db && name === "scripts/prepare-test.mjs") continue;
+  if (!db && ["scripts/prepare-test.mjs", "scripts/test-database.mjs"].includes(name)) continue;
   write(name, data);
 }
 write(".nvmrc", pins.node + "\n");

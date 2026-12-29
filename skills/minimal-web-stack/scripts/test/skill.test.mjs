@@ -44,6 +44,11 @@ for (const [profile, flags, db, jobs, email] of [
     assert.deepEqual(pkg.minimalWebStack, {
       profile, db, jobs, email, sentry: profile !== "lite",
     });
+    assert.equal(read("pnpm-workspace.yaml").includes("esbuild"), db);
+    assert.equal(read("vitest.config.ts").includes("scripts/test-database.mjs"), db);
+    assert.equal(fs.existsSync(path.join(dir, "scripts/test-database.mjs")), db);
+    assert.equal(fs.existsSync(path.join(dir, "drizzle/0001_email_throttle.sql")), email);
+    if (db) assert.equal(read("drizzle/meta/_journal.json").includes("email_throttle"), email);
     assert.equal(pkg.packageManager, "pnpm@" + pins.pnpm);
     assert.equal(!!blueprint.databases, db);
     assert.equal(
@@ -146,4 +151,30 @@ test("audit recognizes projects created before the rename", (t) => {
   delete pkg.minimalWebStack;
   fs.writeFileSync(file, JSON.stringify(pkg));
   assert.ok(audit(dir).unknown.includes("R13 deliverability"));
+});
+
+test("smoke and unit tests reject remote databases before migration", (t) => {
+  const dir = project(t, "--email");
+  const stub = path.join(dir, "docker");
+  fs.writeFileSync(stub, "#!/bin/sh\ntouch docker-called\nexit 1\n", { mode: 0o755 });
+  const check = (url, args, network = "host") =>
+    spawnSync(args[0], args.slice(1), {
+      cwd: dir,
+      encoding: "utf8",
+      env: { ...process.env, PATH: dir + path.delimiter + process.env.PATH,
+        DATABASE_URL: url, COMPOSE_PROJECT_NAME: "demo", SMOKE_NETWORK: network },
+    });
+  const guard = [process.execPath, "scripts/test-database.mjs", "--smoke"];
+  for (const url of ["postgres://example.invalid/app_test", "postgres://localhost/app_test?host=elsewhere",
+    "postgres://db/app_test", "postgres://localhost/app", "postgres://localhost/app%2F_test"]) {
+    for (const args of [["bash", "scripts/smoke.sh", "test"], [process.execPath, "scripts/prepare-test.mjs"]]) {
+      const r = check(url, args);
+      assert.notEqual(r.status, 0);
+      assert.match(r.stderr, /local database/);
+      assert.equal(fs.existsSync(path.join(dir, "docker-called")), false);
+    }
+  }
+  assert.equal(check("postgresql://127.0.0.1/app_test", guard).status, 0);
+  assert.equal(check("postgres://db/app_test", guard, "demo_default").status, 0);
+  assert.notEqual(check("postgres://db/app_test", guard, "other_default").status, 0);
 });

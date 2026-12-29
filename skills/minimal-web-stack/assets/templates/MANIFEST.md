@@ -27,7 +27,8 @@ database ending in `_test`. Never remove an existing volume to run tests.
 
 Run `pnpm dev` and, with jobs enabled, `pnpm dev:worker` in another terminal.
 Email workers also need EMAIL_FROM and RESEND_API_KEY. Use mock delivery for
-tests. Commit the formatted files and generated pnpm-lock.yaml together.
+tests. When a commit is requested, include the formatted files and generated
+pnpm-lock.yaml together.
 The initial Drizzle migration is included. After schema changes run
 `pnpm exec drizzle-kit generate`, review SQL and test on a fresh database.
 
@@ -37,7 +38,7 @@ The initial Drizzle migration is included. After schema changes run
   tests, linting, container and release configuration.
 - Database projects include Drizzle, the example module, Compose and a bundled
   migration runner. Jobs add pg-boss, worker registration and shutdown tests.
-  Email adds the sender and its mocked retry test.
+  Email adds the sender, a shared throttle migration and mocked delivery tests.
 - Standard and Production include Sentry integration. Production adds
   `docs/ops/launch.md`. A checklist needs evidence before sign-off.
 - The LLM example and pending Server Action and Stripe tests are reference

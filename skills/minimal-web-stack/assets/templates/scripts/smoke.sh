@@ -2,6 +2,9 @@
 # Use host networking in Linux CI or pass an isolated Compose network.
 set -euo pipefail
 image=${1:?supply a local image}
+# if db
+node scripts/test-database.mjs --smoke
+# endif
 name="smoke-$(node -p 'crypto.randomUUID()')"
 cleanup() {
   docker rm -f "$name-web" "$name-worker" >/dev/null 2>&1 || true
@@ -9,7 +12,6 @@ cleanup() {
 trap cleanup EXIT
 run() { docker run --network "${SMOKE_NETWORK:-host}" -e DATABASE_URL "$@"; }
 # if db
-[[ "$DATABASE_URL" = */*_test ]] || exit 2
 run --rm "$image" node dist/migrate.mjs
 # endif
 run -d --name "$name-web" "$image"
@@ -20,11 +22,11 @@ docker exec "$name-web" node -e '
     await new Promise(resolve=>setTimeout(resolve,500));
   }throw Error("Web health probe failed")})()'
 # if jobs
-worker_env=()
+set -- "$image" node dist/worker.mjs
 # if email
-worker_env=(-e RESEND_API_KEY=test -e EMAIL_FROM=test@example.com)
+set -- -e RESEND_API_KEY=test -e EMAIL_FROM=test@example.com "$@"
 # endif
-run -d --name "$name-worker" "${worker_env[@]}" "$image" node dist/worker.mjs
+run -d --name "$name-worker" "$@"
 for _ in {1..30}; do
   if docker logs "$name-worker" 2>&1 | grep -F 'worker: started' >/dev/null; then break; fi
   sleep 1
