@@ -6,10 +6,8 @@ the brief. Use the [catalogue](references/font-selection.md) to find
 candidates and verify the exact build, licence, weights and writing systems
 before using a face.
 
-The operational instructions for AI agents live in [SKILL.md](SKILL.md).
-The rules for selection, sizing, style directions and each medium are in
-[references/](references/), and the render script is in
-[scripts/](scripts/).
+Agent instructions live in [SKILL.md](SKILL.md), with selection, sizing, style
+and per-medium guidance in [references/](references/).
 
 ## Install
 
@@ -37,21 +35,10 @@ other tools.
 
 ## Examples
 
-The examples are every combination of two axes: **writing system × style**,
-14 × 6 = 84 pages, collected into one sheet per writing system. There is no
-default style, and no template belonging to one of them.
-
-The six panels of a sheet use the same characters and change only the cut of
-the face and the layout. Between writing systems nothing is a translation of
-anything. Editorial and humanist use that script's own serif; Swiss print,
-technical, brutalist and playful use the sans. Where no playful cut contains
-these characters, no rounded face from another script stands in for it -
-playful then lives in size, weight and ground colour alone.
-
-The footers name the face, the style and the licence in Latin letters, so
-the grid stays legible to readers of other scripts. These faces carry each
-script's everyday repertoire, not all of Unicode; Google Fonts slices by the
-characters a page uses, so a screenshot proves only the lines it shows.
+Each sheet shows one writing system in six styles: Swiss print, editorial,
+technical, humanist, brutalist and playful. Editorial and humanist use a serif
+where the script has one, the others a sans. Each script has its own text, not
+a translation. A sheet proves only the characters it shows, not full coverage.
 
 ### Latin
 
@@ -148,16 +135,8 @@ included.
   `magick` to stitch slices and falls back to a full page at 1x without it.
 - Network access only for fonts hosted remotely.
 
-## Checks
+## Limits
 
-- Treat a warning from `scripts/render.sh` as an unverified preview. The
-  script checks declared web faces for visible text. System faces, generated
-  content and fallback glyphs need a separate visual check.
-- Inspect the actual export and check the rendered fonts for each script.
-- Chinese, Japanese, Korean and the other writing systems show their script,
-  not boxes.
-- Differences like simplified against traditional, kana, or jamo must come
-  from a face that contains those characters, never from a fallback.
-- For web, also check 390px and 1280px, keyboard focus, and body contrast of
-  at least 4.5:1.
-- The report says which artifacts were rendered and which are HTML only.
+`scripts/render.sh` checks that declared web fonts load for visible text. A
+warning means the preview is unverified. System fonts, fallback glyphs and
+exported slides or PDFs still need a visual check.
