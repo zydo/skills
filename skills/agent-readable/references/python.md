@@ -96,8 +96,9 @@ before calibration raises the expected error.
 
 ### Custom `__agent_help__()` — rarely
 
-Replaces the auto-generated **base document** — but `__agent_notes__()` sections
-from the MRO are still appended after it. Use it for a curated base document
+Define `__agent_help__(cls)` with `@classmethod` so inspection of the class
+can call it without constructing an instance. It replaces the generated
+base document. Notes from the MRO are still appended after it. Use it for a curated base document
 while inherited notes keep flowing through; defining both is a supported
 combination. For full verbatim control of the *entire* output, don't define
 `__agent_notes__()` anywhere in the MRO — there is no other way to suppress

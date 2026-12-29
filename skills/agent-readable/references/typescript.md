@@ -71,15 +71,16 @@ programmatic `agentHelp()` — the CLI can read the original `.ts` source.
 
 ### JSDoc first
 
-Document your public API with JSDoc. `agentHelp()` surfaces these alongside the
-method signatures.
+Document individual methods with JSDoc. Read it in source or editor tooling.
+Runtime `agentHelp()` omits these comments. Use the CLI for type signatures
+when source or declarations are available.
 
 ### `agentNotes()` — cross-method rules
 
 Add an `agentNotes()` method for rules that span methods:
 
 ```typescript
-import { AgentNoter } from 'agent-readable-ts';
+import type { AgentNoter } from 'agent-readable-ts';
 
 class DatabasePool implements AgentNoter {
     constructor(config: PoolConfig) { /* ... */ }
@@ -106,13 +107,28 @@ class that has its own cross-method rules, and every class's section shows.
 **Belongs here:** lifecycle/ordering, preconditions, cleanup, async/Promise
 constraints, do/don't lists.
 
-### Custom `agentHelper()` — rarely
+### Custom `agentHelp()`
 
-Implements the `AgentHelper` interface and **replaces** the entire auto-generated
-output. Use only when you have a fully hand-crafted usage guide to ship verbatim.
+Implement `AgentHelper` with an `agentHelp()` method to replace the entire
+generated summary. Choose one hook per class. When both hooks are present,
+custom help wins and the library warns that the notes were dropped. The
+warning can be silenced. Python agent-readable 0.4 appends `__agent_notes__` even when
+`__agent_help__` supplies custom help.
 
-**Footgun:** If both `agentHelper()` and `agentNotes()` are defined on the same
-class, `agentHelper()` wins and `agentNotes()` is dropped. The library emits a
-warning via `setWarnOutput()`, but warnings can be silenced or swallowed in agent
-shells. Treat "both defined" as a hard error. (Python differs: there,
-`__agent_notes__` is always appended, even after custom `__agent_help__`.)
+Check both kinds of output with the installed version. Alias the imported
+function to distinguish it from the custom method.
+
+```typescript
+import assert from "node:assert/strict";
+import { agentHelp as inspect, type AgentHelper, type AgentNoter } from "agent-readable-ts";
+
+class Pool implements AgentNoter {
+  agentNotes() { return "Release each lease."; }
+}
+class Client implements AgentHelper {
+  agentHelp() { return "Call connect() before send()."; }
+}
+
+assert.ok(inspect(Pool).includes("Release each lease."));
+assert.equal(inspect(Client).trimEnd(), "Call connect() before send().");
+```
