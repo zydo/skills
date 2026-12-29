@@ -10,25 +10,25 @@ Each skill's README covers installation, supported platforms and details.
 
 ---
 
-### [auto-resume](skills/auto-resume/) [<img alt="auto-resume v0.1.4" align="absmiddle" src=".github/badges/auto-resume.svg">](https://github.com/zydo/skills/releases/tag/auto-resume-v0.1.4)
+### [auto-resume](skills/auto-resume/) [<img alt="auto-resume v0.1.5" align="absmiddle" src=".github/badges/auto-resume.svg">](https://github.com/zydo/skills/releases/tag/auto-resume-v0.1.5)
 
 For Claude Code, Codex CLI, Grok Build and Antigravity CLI. When a session stalls on a usage limit or an API outage, it waits until the service answers again, then has the session continue by itself.
 
 ---
 
-### [session-nudge](skills/session-nudge/) [<img alt="session-nudge v0.1.2" align="absmiddle" src=".github/badges/session-nudge.svg">](https://github.com/zydo/skills/releases/tag/session-nudge-v0.1.2)
+### [session-nudge](skills/session-nudge/) [<img alt="session-nudge v0.1.3" align="absmiddle" src=".github/badges/session-nudge.svg">](https://github.com/zydo/skills/releases/tag/session-nudge-v0.1.3)
 
 For Claude Code, Codex CLI, Grok Build and Antigravity CLI. Types a periodic "continue working" nudge into the sessions you choose, so long-running work does not sit idle.
 
 ---
 
-### [agent-readable](skills/agent-readable/) [<img alt="agent-readable v0.1.2" align="absmiddle" src=".github/badges/agent-readable.svg">](https://github.com/zydo/skills/releases/tag/agent-readable-v0.1.2)
+### [agent-readable](skills/agent-readable/) [<img alt="agent-readable v0.1.3" align="absmiddle" src=".github/badges/agent-readable.svg">](https://github.com/zydo/skills/releases/tag/agent-readable-v0.1.3)
 
 For Python and TypeScript/JavaScript. Lets coding agents look up an API as it really is in your project instead of guessing, and shows how to document your own APIs for them.
 
 ---
 
-### [repo-health](skills/repo-health/) [<img alt="repo-health v0.1.2" align="absmiddle" src=".github/badges/repo-health.svg">](https://github.com/zydo/skills/releases/tag/repo-health-v0.1.2)
+### [repo-health](skills/repo-health/) [<img alt="repo-health v0.1.3" align="absmiddle" src=".github/badges/repo-health.svg">](https://github.com/zydo/skills/releases/tag/repo-health-v0.1.3)
 
 For any language or stack. Reviews a whole repository for documentation drift, stale names, dead code, unnecessary complexity and hardening gaps, and checks every finding against the code before reporting it.
 
@@ -40,7 +40,7 @@ Choose and pair open-source typefaces for a poster, website, app, slide deck or 
 
 ---
 
-### [minimal-web-stack](skills/minimal-web-stack/) [<img alt="minimal-web-stack v0.1.2" align="absmiddle" src=".github/badges/minimal-web-stack.svg">](https://github.com/zydo/skills/releases/tag/minimal-web-stack-v0.1.2)
+### [minimal-web-stack](skills/minimal-web-stack/) [<img alt="minimal-web-stack v0.1.3" align="absmiddle" src=".github/badges/minimal-web-stack.svg">](https://github.com/zydo/skills/releases/tag/minimal-web-stack-v0.1.3)
 
 Build and review small Next.js apps on Render. Start with a web process, add PostgreSQL or background jobs when needed, and use the same decision process to assess infrastructure changes on other web stacks.
 
