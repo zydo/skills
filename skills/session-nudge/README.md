@@ -54,7 +54,9 @@ for the new session.
 
 A scheduler job runs `scripts/nudge.py fire` every minute. It types the nudge
 into each opted-in session that is due, either at its own interval or at a
-one-time moment.
+one-time moment. An explicit start time takes effect on the first tick at
+or after that time. Changing the interval before the first nudge preserves
+the requested start.
 
 A bare invocation or status check is read-only. The first opt-in installs the job. It also asks about any missing prerequisite,
 such as a macOS Automation permission, Linux lingering or Windows elevation.

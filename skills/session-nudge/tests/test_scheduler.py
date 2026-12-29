@@ -79,6 +79,28 @@ class SchedulerTests(unittest.TestCase):
                 self.assertFalse(tool.listed())
                 send.assert_not_called()
 
+    def test_anchored_recurrence_never_starts_early(self):
+        start = 1800000000
+        with ExitStack() as stack:
+            stack.enter_context(patch.object(tool, "WINDOWS", False))
+            stack.enter_context(patch.object(tool, "next_local_time", return_value=start))
+            clock = stack.enter_context(patch.object(tool.time, "time", return_value=start - 60))
+            send = stack.enter_context(patch.object(tool, "deliver_tmux", return_value={"/dev/old"}))
+            self.cli("on", "--every", "20", "--anchor-at", "07:30")
+            clock.return_value = start - 1
+            tool.fire_locked()
+            send.assert_not_called()
+            self.cli("on", "--every", "10")
+            tool.fire_locked()
+            send.assert_not_called()
+            clock.return_value = start
+            tool.fire_locked()
+            send.assert_called_once()
+            self.assertNotIn("anchor_at", tool.listed()[111])
+            clock.return_value = start + 600
+            tool.fire_locked()
+            self.assertEqual(send.call_count, 2)
+
     def test_live_pid_requires_explicit_intent_before_install(self):
         with patch.object(tool, "installed", return_value=False), patch.object(tool, "install") as install, \
                 patch.object(tool, "e2e_test", return_value=True) as test:

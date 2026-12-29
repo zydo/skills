@@ -352,16 +352,6 @@ def next_local_time(at: str, now: float | None = None) -> int:
     return int(candidate)
 
 
-def anchor_last(anchor_epoch: int, every_minutes: int) -> str:
-    """Backdated last-nudge stamp so the next fire lands on the anchor.
-
-    The fire tick nudges when now - last >= every minutes, so stamping
-    `last = anchor - interval` makes the first delivery fire at the anchor
-    minute and later deliveries keep the every-N cadence measured from it.
-    """
-    return str(int(anchor_epoch) - int(every_minutes) * 60)
-
-
 def schedule_once(pid: int, tty: str, at: int, identity: dict | None = None) -> None:
     """Replace this TUI's recurring opt-in with one scheduled delivery."""
     with state_lock() as locked:
@@ -784,11 +774,13 @@ def fire_locked() -> None:
                 del sessions[pid]
                 changed = True
                 continue
-            if "once_at" in f:
+            # An explicit start is a lower bound. Only subsequent ticks
+            # may use the tolerance for scheduler jitter.
+            if "once_at" in f or "anchor_at" in f:
                 try:
-                    at = float(f["once_at"])
+                    at = float(f["once_at"] if "once_at" in f else f["anchor_at"])
                 except ValueError:
-                    log(f"pid {pid}: invalid one-time schedule -- removed")
+                    log(f"pid {pid}: invalid scheduled time -- removed")
                     del sessions[pid]
                     changed = True
                     continue
@@ -879,6 +871,7 @@ def fire_locked() -> None:
             if "once_at" in sessions[pid]:
                 del sessions[pid]
             else:
+                sessions[pid].pop("anchor_at", None)
                 sessions[pid]["last"] = str(int(now))
         else:
             log(f"pid {pid}: nudge not delivered; schedule unchanged")
@@ -1560,8 +1553,9 @@ def main() -> None:
                 f.pop("once_at", None)
                 f["every"] = pace or f.get("every") or str(config()["interval_minutes"])
                 if anchor_epoch is not None:
-                    f["last"] = anchor_last(anchor_epoch, int(f["every"]))
-                else:
+                    f["anchor_at"] = str(anchor_epoch)
+                    f.pop("last", None)
+                elif "anchor_at" not in f:
                     f.setdefault("last", str(int(time.time())))  # first nudge one interval from now
                 f.update(identity)
                 session = (os.environ.get("CLAUDE_CODE_SESSION_ID") or "")[:8]
@@ -1595,7 +1589,10 @@ def main() -> None:
             when = datetime.fromtimestamp(float(f["once_at"])).astimezone()
             print(f"One-time nudge for {who}: scheduled for {when:%Y-%m-%d %H:%M %Z}.")
             return
-        nxt = datetime.fromtimestamp(float(f.get("last", time.time())) + every(f) * 60)
+        if "anchor_at" in f:
+            nxt = datetime.fromtimestamp(float(f["anchor_at"]))
+        else:
+            nxt = datetime.fromtimestamp(float(f.get("last", time.time())) + every(f) * 60)
         print(
             f"Keepalive nudge for {who}: enabled, every {every(f)} min; next around {nxt:%H:%M}."
         )
