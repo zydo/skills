@@ -76,7 +76,13 @@ The CJK face goes after the Latin face, so Latin uses the designed face and Han 
 - Load only the weights and axes the design uses.
 - Use `font-display: swap`, so text stays visible while the face loads.
 - In production self-host woff2 where the licence allows it; otherwise preconnect to the CDN.
-- Confirm loading before any screenshot (`document.fonts.status === 'loaded'`).
+- For each required family, style and weight, call `document.fonts.load` with
+  representative text. Require a matching loaded face for each webfont.
+  `document.fonts.status` can read `loaded` after a failed download.
+- `scripts/render.sh` checks the first family of visible text nodes before
+  capture. Treat warnings as unverified previews. Inspect rendered glyphs
+  and actual fonts in browser tools, including mixed scripts, fallback runs,
+  generated content and system fonts.
 
 ## Rhythm
 

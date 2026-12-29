@@ -1,25 +1,10 @@
 # font-scheme
 
-Design a font scheme that can actually ship: selection, pairing, a size
-system, loading and fallbacks, applied to any medium - poster, web page,
-app, slide deck, social card, document cover.
-
-The shortlist starts with typefaces that a large company ships in its own
-products and releases under an open licence: IBM Plex (IBM), Inter, Geist
-(Vercel), Mona Sans (GitHub), Roboto and Noto (Google), Source Sans and
-Source Han (Adobe), Fira (Mozilla), Red Hat, JetBrains Mono, Cascadia Code
-(Microsoft), Intel One Mono, Public Sans (US GSA). They are drawn for
-product use at scale, maintained in public, and released under SIL OFL 1.1
-or Apache 2.0, so commercial use, embedding and self-hosting are settled
-before the design starts instead of after it. The catalogue, and the famous
-faces that look open but are not, are in
-[references/font-selection.md](references/font-selection.md).
-
-This skill is about the **font scheme**, not about UI design as a whole. It
-does not draw the full interface; it decides which face, how they pair, how
-they are set, and how to be sure the face really loaded and really reads.
-Any style, any medium, with no default style and no template belonging to
-one of them.
+Choose typefaces, pair them and set a legible scale for a poster, website,
+app, slide deck, social card or document. Keep the layout and medium of
+the brief. Use the [catalogue](references/font-selection.md) to find
+candidates and verify the exact build, licence, weights and writing systems
+before using a face.
 
 The operational instructions for AI agents live in [SKILL.md](SKILL.md).
 The rules for selection, sizing, style directions and each medium are in
@@ -45,7 +30,7 @@ gh skill install zydo/skills font-scheme
 - a type scale and role system (display, heading, body, label, caption,
   mono) reused across every artifact of one piece of work;
 - a specimen sheet, font poster or style showcase for a face;
-- replacing a brand face that cannot be licensed with the nearest open one.
+- suggesting an open alternative when the requested brand face is unavailable.
 
 It is not whole-page UI design: components and page structure belong to
 other tools.
@@ -159,14 +144,16 @@ included.
 
 ## Requirements
 
-- `agent-browser` for rendering. `magick` for stitching; without it the
-  script falls back to a full page at 1x.
-- Network access to Google Fonts or the vendor's font URLs.
+- `agent-browser` for HTML previews in a temporary session. The script uses
+  `magick` to stitch slices and falls back to a full page at 1x without it.
+- Network access only for fonts hosted remotely.
 
 ## Checks
 
-- Read the image and confirm the large type is the intended face, not a
-  fallback.
+- Treat a warning from `scripts/render.sh` as an unverified preview. The
+  script checks declared web faces for visible text. System faces, generated
+  content and fallback glyphs need a separate visual check.
+- Inspect the actual export and check the rendered fonts for each script.
 - Chinese, Japanese, Korean and the other writing systems show their script,
   not boxes.
 - Differences like simplified against traditional, kana, or jamo must come

@@ -36,7 +36,7 @@ For any language or stack. Reviews a whole repository for documentation drift, s
 
 ### [font-scheme](skills/font-scheme/) [<img alt="font-scheme v0.1.1" align="absmiddle" src=".github/badges/font-scheme.svg">](https://github.com/zydo/skills/releases/tag/font-scheme-v0.1.1)
 
-For any medium - poster, web page, app, slide deck, document. Picks and pairs open-source typefaces that large companies ship in their own products, so the licence is settled before the design starts, then builds the role and size system, the loading and the fallback stacks around them.
+Choose and pair open-source typefaces for a poster, website, app, slide deck or document. Check the licence of each selected build, set sizes and fallbacks by role, and verify the rendered type.
 
 ---
 

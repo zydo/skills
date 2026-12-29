@@ -1,10 +1,10 @@
 # Font selection
 
-Choosing a face is fact-checking, not taste alone. Work the list in order, record a source for every fact, then design with the face.
+## 1. Shortlist candidates
 
-## 1. Start from faces large companies ship
-
-These are drawn for product use at scale, maintained and versioned in public, and released under an open licence. Commercial use, embedding in an app, serving as a web font and self-hosting are all settled before the design starts. Take a face from here unless the brief gives a reason to go elsewhere.
+Use the catalogue as a starting point. Record the actual source, build
+identifier and accompanying licence for each font file in the project.
+Check the terms for the intended use and distribution.
 
 | Family | Shipped by | Where it runs | Licence | Source |
 | --- | --- | --- | --- | --- |
@@ -12,7 +12,10 @@ These are drawn for product use at scale, maintained and versioned in public, an
 | Inter / Inter Tight | Rasmus Andersson | the de-facto product-UI face across the industry | SIL OFL 1.1 | github.com/rsms/inter |
 | Geist / Geist Mono | Vercel | Vercel's site and dashboard | SIL OFL 1.1 | github.com/vercel/geist-font |
 | Mona Sans / Hubot Sans | GitHub | GitHub's brand and product | SIL OFL 1.1 | github.com/github/mona-sans |
-| Roboto / Flex / Mono / Serif / Condensed | Google | Android's system face | Apache 2.0 | github.com/googlefonts/roboto |
+| Roboto (older repository) | Google | Android | Apache 2.0 | [googlefonts/roboto](https://raw.githubusercontent.com/googlefonts/roboto/main/LICENSE) |
+| Roboto, Mono, Serif and Condensed | Google | Google Fonts | SIL OFL 1.1 | [Roboto](https://raw.githubusercontent.com/google/fonts/main/ofl/roboto/OFL.txt), [Mono](https://raw.githubusercontent.com/google/fonts/main/ofl/robotomono/OFL.txt), [Serif](https://raw.githubusercontent.com/google/fonts/main/ofl/robotoserif/OFL.txt), [Condensed](https://raw.githubusercontent.com/google/fonts/main/ofl/robotocondensed/OFL.txt) |
+| Roboto Flex | Google | Variable font | SIL OFL 1.1 | [Roboto Flex](https://raw.githubusercontent.com/googlefonts/roboto-flex/main/OFL.txt) |
+| Google Sans | Google | Google Fonts | SIL OFL 1.1 | [Google Sans](https://raw.githubusercontent.com/google/fonts/main/ofl/googlesans/OFL.txt) |
 | Noto Sans / Serif, and the per-script and CJK cuts | Google | pan-Unicode coverage on Android and ChromeOS | SIL OFL 1.1 | notofonts.github.io |
 | Source Sans 3 / Source Serif 4 / Source Code Pro | Adobe | Adobe's open type programme | SIL OFL 1.1, Reserved Font Name "Source" | github.com/adobe-fonts |
 | Source Han Sans / Serif, same fonts as Noto Sans / Serif CJK | Adobe with Google | the default open CJK face | SIL OFL 1.1, Reserved Font Name "Source" | github.com/adobe-fonts/source-han-sans |
@@ -26,9 +29,14 @@ These are drawn for product use at scale, maintained and versioned in public, an
 
 One caveat inside the list: **Ubuntu / Ubuntu Sans / Ubuntu Mono** ship under Canonical's own Ubuntu Font Licence 1.0, not the OFL. It is a libre licence, but it is a different document with its own naming and embedding clauses. Read it before reaching for it, or pick an OFL face instead.
 
-## 2. Two traps that look like this list
+## 2. Check similarly named and vendor fonts
 
-**Corporate, famous, and not open.** Apple's SF Pro and SF Mono are a free download licensed only for designing for Apple platforms. Google's Product Sans and Google Sans are brand-only. Segoe UI is a Windows system face. Commissioned brand faces (Circular, Cereal, Uber Move, Netflix Sans and their kind) are not distributable at all. Setting any of these in work that ships is exactly the licensing exposure this skill exists to avoid. When a brief names one, substitute the nearest face from the list above and say what was substituted and why.
+Google Sans and Product Sans are different families. The linked Google Sans
+licence describes that distribution only. Check Product Sans separately.
+Likewise, a system installation or free download of a brand face does not
+establish redistribution rights. Verify the actual terms for the selected
+file. When a named face is unavailable, flag the gap and propose an open
+alternative. Preserve the requested face unless substitution is allowed.
 
 **"Free for commercial use" is not open.** MiSans from Xiaomi and HarmonyOS Sans from Huawei ship under the vendor's own agreement, not the OFL: royalty-free but revocable, with attribution and redistribution conditions attached. Accepting one is a deliberate decision after reading the agreement, never a default. For CJK the open default is Source Han / Noto CJK.
 
@@ -93,4 +101,4 @@ Words like "clean" and "modern" say nothing about a face.
 
 ## 10. Record the facts
 
-Keep a short record per face: name, foundry, licence and version, source URL or repository path, the file or CSS address, the weights used, the axes, the CJK fallback, and the letterform features that were checked. The record goes into the credit line of the work and into the report.
+Keep a short record per face: name, foundry, licence and version, source URL or repository path, the file or CSS address, the weights used, the axes, the CJK fallback, and the letterform features that were checked. Include the record in the report. Place any required notices with the files and use visible credits where the brief calls for them.
