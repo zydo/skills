@@ -72,6 +72,8 @@ handlers are idempotent. The web process runs a send-only pg-boss instance.
 - Keep scheduled jobs separate from transactional sends. See compatibility.md for historical context.
 - pg-boss `expireInSeconds` defaults to 15 minutes: without heartbeats a killed
   worker leaves jobs invisible until expiry (R4, §3.4).
+- `updateQueue` cannot change `heartbeatSeconds` or `deadLetter`, so
+  `ensureQueues()` leaves both unchanged on an existing queue.
 - Next.js SIGTERM behavior kills in-process jobs — which is why the worker is
   a separate service (§3.4, jobs.md is the home of this trap).
 - A web-side pg-boss instance that supervises, schedules or migrates violates

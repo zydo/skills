@@ -89,6 +89,8 @@ and test old clients during rollout. See [compatibility.md](compatibility.md).
 1. Push to the main branch.
 2. All GitHub Actions checks pass.
 3. Render builds the web and worker images separately.
+4. For database apps, each service runs its `preDeployCommand` migration. The
+   advisory lock serializes them (R2).
 5. New instances join traffic (web) after passing the health check, or start
    consuming jobs (worker).
 6. Old instances receive SIGTERM and shut down gracefully.

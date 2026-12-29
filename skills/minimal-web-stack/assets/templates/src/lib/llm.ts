@@ -30,7 +30,7 @@ export async function llmCall(opts: LlmCallOptions): Promise<string> {
     outputTokens: result.usage.outputTokens,
     latencyMs,
     // Compute cost from the provider's price sheet; store integer micro-USD.
-    costUsdCents: 0,
+    costMicroUsd: 0,
   });
 
   return result.text;

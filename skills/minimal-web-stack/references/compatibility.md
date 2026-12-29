@@ -14,14 +14,16 @@ independent npm lockfile. Keep shared parser versions aligned.
   `bash scripts/verify.sh`. Check the target app's lockfile with `pnpm audit`.
   The release-age policy may delay adoption of a newly published version.
 
-## Verified locally on 2026-12-14
+## Verified locally on 2026-12-29
 
 Lite, Lite with jobs, Standard and Production with queued email passed installation, type
 checks, lint, tests, standalone builds and Docker builds. Blueprint validation
 used Render's public JSON schema. No hosted deployment, payment processing or
 live email delivery is implied. Better Auth is an optional integration pin.
-The selected ESLint major matches the Next plugin peer ranges. Review the
-deprecated ESLint and transitive Drizzle build dependencies on upgrades.
+ESLint 10 needs `eslint-config-next` 16.4 or later. Its React, import and
+jsx-a11y plugins still declare ESLint 9 as their newest peer, so pnpm reports
+an unmet peer although their rules run. Review that warning and the deprecated
+transitive Drizzle build dependencies on upgrades.
 
 ## Compatibility constraints
 

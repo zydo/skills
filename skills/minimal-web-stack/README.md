@@ -3,10 +3,7 @@
 **Build small web apps that stay simple as they grow.**
 
 An opinionated Agent Skill for building and reviewing web applications with
-minimal infrastructure. Start with what you need, keep operational overhead
-low, and add complexity only when justified.
-
-The starter uses Next.js on Render with optional PostgreSQL, Drizzle and
+minimal infrastructure. The starter uses Next.js on Render with optional PostgreSQL, Drizzle and
 pg-boss. It includes a Dockerfile, a Render Blueprint and a GitHub Actions
 workflow. For existing apps, the skill evaluates infrastructure choices
 within the current stack.
@@ -23,9 +20,9 @@ within the current stack.
    storage, durable jobs, recovery drills and monitoring as the product and
    its reliability requirements evolve.
 
-Agent instructions live in [SKILL.md](SKILL.md). The [references](references/)
-explain the engineering decisions. The [generator guide](assets/templates/MANIFEST.md)
-covers setup, testing and deployment.
+Agent instructions live in [SKILL.md](SKILL.md), engineering decisions in
+[references](references/), and setup, testing and deployment in the
+[generator guide](assets/templates/MANIFEST.md).
 
 ## Install
 

@@ -39,7 +39,8 @@ observability platform (see not-adding.md).
 
 ## Templates
 
-- `assets/templates/src/lib/llm.ts` — logging wrapper for `llm_calls`
+- `assets/templates/src/lib/llm.ts` — skeleton, not generated into projects.
+  Implement the budget check, cost and `llm_calls` insert before use
 - `assets/templates/src/modules/_example/jobs.ts` — long LLM work as jobs
 
 [2026-10-08 re-verification: the `ai` package is on major 7 and the docs no
