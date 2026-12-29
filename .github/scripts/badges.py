@@ -8,7 +8,6 @@ from html import escape
 # Background and foreground pairs with at least 4.5:1 contrast.
 GREEN = ("#44BB00", "#1F2328")
 RED = ("#E05D44", "#090C10")
-AMBER = ("#D97706", "#1F2328")
 GRAY = ("#6E7781", "#FFFFFF")
 BLUE = ("#2563EB", "#FFFFFF")
 
@@ -96,16 +95,6 @@ def badge(label, value, colors, height=28):
     )
 
 
-def status(label, conclusion):
-    if conclusion == "success":
-        return badge(label, "passing", GREEN)
-    if conclusion in {"failure", "timed_out", "action_required", "startup_failure"}:
-        return badge(label, "failing", RED)
-    if conclusion in {None, "pending", "queued", "in_progress", "waiting"}:
-        return badge(label, "pending", AMBER)
-    return badge(label, conclusion or "unknown", GRAY)
-
-
 def static_badges(versions):
     images = {"license.svg": badge("License", "MITNC-1.0", GRAY)}
     for name, version in versions.items():
@@ -114,18 +103,27 @@ def static_badges(versions):
 
 
 def ci_badge(runs):
-    results = {"Validate": None, "Tests": None}
+    """Emit no SVG until both checks for the queried main SHA have finished."""
+    latest = {}
     for run in runs:
-        if run["name"] in results and run["status"] == "completed":
-            results[run["name"]] = run["conclusion"]
-    if all(value == "success" for value in results.values()):
-        return status("CI", "success")
-    if any(
-        value in ("failure", "timed_out", "action_required", "startup_failure")
-        for value in results.values()
-    ):
-        return status("CI", "failure")
-    return status("CI", "pending" if None in results.values() else "incomplete")
+        name = run["name"]
+        if name not in ("Validate", "Tests"):
+            continue
+        key = (run.get("id", 0), run.get("run_attempt", 1))
+        if name not in latest or key > latest[name][0]:
+            latest[name] = (key, run)
+    if len(latest) != 2:
+        return ""
+    results = set()
+    for _, run in latest.values():
+        if run["status"] != "completed" or not run.get("conclusion"):
+            return ""
+        results.add(run["conclusion"])
+    if results == {"success"}:
+        return badge("CI", "passing", GREEN)
+    if results & {"failure", "timed_out", "action_required", "startup_failure"}:
+        return badge("CI", "failing", RED)
+    return badge("CI", "incomplete", GRAY)
 
 
 if __name__ == "__main__":

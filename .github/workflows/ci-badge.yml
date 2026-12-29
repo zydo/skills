@@ -39,6 +39,8 @@ jobs:
         id: publish
         shell: bash
         run: |
+          # Keep the last completed result while either check is outstanding.
+          if [[ ! -s ci.svg ]]; then exit 0; fi
           mv ci.svg .github/badges/
           cd .github/badges
           git add -- ci.svg
