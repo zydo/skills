@@ -14,8 +14,8 @@ If the user requests both immediate work and future recovery, handle each separa
 
 ## Choose the action
 
-Run `python3 <skill-directory>/scripts/auto_resume.py ACTION` with Python 3.9+.
-The helper owns scheduler configuration, runtime files and opt-ins.
+Run `python3 <skill-directory>/scripts/auto_resume.py ACTION` with Python
+3.11 or later. The helper owns scheduler configuration, runtime files and opt-ins.
 
 | Request | Action |
 |---|---|

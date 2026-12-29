@@ -18,7 +18,8 @@ usage: auto_resume.py [--pid N]          (no action: read-only status)
        auto_resume.py on [--pid N] [--pool NAME]
        auto_resume.py report --agent CLI --pool NAME --error-file PATH
        auto_resume.py wait --agent CLI --pool NAME [--timeout SECONDS]
-       auto_resume.py run --agent CLI --pool NAME [--retry-on-limit] -- COMMAND ...
+       auto_resume.py run --agent CLI --pool NAME [--timeout SECONDS]
+                          [--retry-on-limit [--max-retries N]] -- COMMAND ...
        auto_resume.py fire                (what the scheduler runs each minute)
 
 Wall recognition is data-driven: scripts/wall_patterns.txt holds the stall

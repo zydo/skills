@@ -3,7 +3,7 @@
 ## Probes
 
 One fresh-context, minimal request through the same CLI and sign-in the
-session uses, so "probe OK" means "this session can talk again":
+session uses. A provider switch after the session started can make them differ:
 
 | Agent | Command |
 |---|---|
@@ -40,7 +40,7 @@ how tests stub the endpoint.
 
 ## State
 
-The state lives in `~/.local/state/auto-resume/`. On Windows it is
+The state lives in `${XDG_STATE_HOME:-~/.local/state}/auto-resume/`. On Windows it is
 `%LOCALAPPDATA%\auto-resume\`, and `AUTO_RESUME_HOME` overrides both. It
 holds:
 - `include`: one line per opted-in PID, with the fields `tty`, `started`, `agent`,
@@ -81,9 +81,9 @@ Terminal delivery still requires a fresh identity check and a visible stall.
 
 ## Restarts
 
-Opt-ins are bound to the TUI's PID, start time and terminal. Restarting the agent (`--resume`, a
-crash) ends the opt-in: `status` then reports disabled, and `on` must be run
-again. Resumed fork sessions run under a daemon pty that no multiplexer pane
+Opt-ins are bound to the TUI's PID, start time and terminal. Restarting the
+agent (`--resume`, a crash) ends the opt-in: `status` then reports disabled,
+and `on` must be run again. Resumed fork sessions run under a daemon pty that no multiplexer pane
 hosts, so their screen cannot be read. Plain tmux, WezTerm or iTerm2 sessions
 are the reliable setup.
 
@@ -111,8 +111,8 @@ near-duplicates. Wording specific to one machine's relay belongs in the
 local `patterns` file in the state directory, which survives
 skill updates.
 
-On macOS the job runs a snapshot of these files. It is refreshed on the next
-authorized `on`, `install` or `test`. A status check leaves the snapshot unchanged.
+On macOS, refresh the runtime snapshot afterwards with an authorized `on`,
+`install` or `test`.
 
 ## When it resumed too early or too late
 

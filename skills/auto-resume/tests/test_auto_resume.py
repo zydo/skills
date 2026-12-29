@@ -24,7 +24,7 @@ WALL_RELAY = (
 )
 WALL_PLAN = "Usage limit reached · limit resets 7:00pm\n\n❯ ? for shortcuts"
 WALL_CODEX = "You've hit your usage limit. Your limit will reset at 3:00 PM\n▌"
-# Antigravity CLI (agy): strings its binary shows on a quota wall.
+# Antigravity CLI: strings its binary shows on a quota wall.
 WALL_PROXY = (
     "unexpected status 403 Forbidden: CC Switch local proxy failed while handling "
     "Codex endpoint /responses. cause: Codex 官方额度保护 (quota protection): "
