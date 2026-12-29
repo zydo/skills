@@ -46,14 +46,19 @@ def template(path, repo):
     text = read(path).strip()
     if not text or BEGIN in text or END in text:
         raise ValueError("empty template or nested markers")
-    if path == DEFAULT and text.count(TOKEN) != 1:
-        raise ValueError("default template requires one upstream placeholder")
-    if TOKEN in text:
+    count = text.count(TOKEN)
+    if count > 1 or (path == DEFAULT and count != 1):
+        raise ValueError("expected one upstream placeholder")
+    if count:
         if not repo:
             raise ValueError("template requires a repository")
         text = text.replace(TOKEN, repo)
-    elif repo and repo not in [word.rstrip(".,") for word in text.split()]:
-        raise ValueError("template lacks the expected destination or placeholder")
+    if repo:
+        # A credit line must not mask a second, redirected contribution link.
+        # This checks literal web URLs only. Review the instructions separately.
+        urls = re.findall(r'https?://[^\s<>()\[\]"`]+', text, re.I)
+        if [url.rstrip(".,") for url in urls] != [repo]:
+            raise ValueError("expected the upstream repository as the only web URL")
     return text
 
 

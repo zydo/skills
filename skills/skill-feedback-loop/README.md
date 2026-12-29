@@ -34,7 +34,10 @@ python3 scripts/feedback.py install path/to/skill --repo example/reports --dry-r
 ## Repository checks
 
 Even a repository with one skill can check its feedback instructions in CI.
-The helper's `install` command edits the skill only. Follow the
+The helper's `install` command edits the skill only. For a custom template, use
+one `{{UPSTREAM_URL}}` placeholder or one rendered URL and pass `--repo`
+to check the destination. Review custom instructions manually.
+When CI changes are in scope, follow the
 [maintenance instructions](SKILL.md#maintain-the-installation) to configure
 a read-only audit against a reviewed template and an explicit repository.
 Keep the helper and template outside the distributed skill.

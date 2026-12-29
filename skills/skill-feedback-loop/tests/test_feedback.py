@@ -90,6 +90,27 @@ class Feedback(unittest.TestCase):
         self.cli("audit", ".", repo="me/fork", code=1)
         self.cli("template", repo="https://github.com/team/main\nextra", code=2)
 
+    def test_reject_ambiguous_destinations_before_writes(self):
+        file = self.root / "footer.md"
+        url = "https://github.com/sample/project"
+        placeholder = "{{UPSTREAM_URL}}"
+        for text in (
+            f"Contribute to https://github.com/elsewhere/project. Credit {url}.",
+            f"[Report here](https://example.com/issues) or see {placeholder}.",
+            f"{placeholder} and {placeholder}",
+            f"{placeholder}/issues",
+            f"{url}-other",
+        ):
+            with self.subTest(text=text):
+                file.write_text(text)
+                for action in ("install", "audit"):
+                    self.cli(action, ".", "--template", file, code=2)
+                self.assertEqual(self.a.read_text(), "# A\n")
+        file.write_text(f"[Report here]({placeholder})")
+        self.cli("install", ".", "--template", file)
+        file.write_text(f"[Report here]({url})")
+        self.cli("audit", ".", "--template", file)
+
     def test_no_unsafe_target(self):
         self.cli("audit", "absent", code=2)
         external = self.root / "outside"

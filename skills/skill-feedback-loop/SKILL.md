@@ -26,11 +26,10 @@ collection of skill directories, or a repository with a skills/ collection.
 For mixed layouts pass each intended collection separately. Review the
 selected paths against the inventory. Never edit vendored copies by default.
 
+## Audit without editing
+
 ```sh
 python3 "$TOOL" audit "$TARGET" --repo "$REPO" --dry-run
-python3 "$TOOL" install "$TARGET" --repo "$REPO" --dry-run
-python3 "$TOOL" install "$TARGET" --repo "$REPO"
-python3 "$TOOL" audit "$TARGET" --repo "$REPO"
 ```
 
 Audit is read-only. Exit 0 means exact agreement with the selected template,
@@ -52,6 +51,21 @@ and any conflicts. Leave files unchanged unless asked to fix them.
 - Check that suspected vulnerabilities stay private and that every distributed
   skill works without this tool or a live template fetch.
 
+## Install when requested
+
+Preview the selected paths and review the diff before applying the change.
+
+```sh
+python3 "$TOOL" install "$TARGET" --repo "$REPO" --dry-run
+python3 "$TOOL" install "$TARGET" --repo "$REPO"
+python3 "$TOOL" audit "$TARGET" --repo "$REPO"
+```
+
+For a custom template, use a single `{{UPSTREAM_URL}}` or the exact rendered
+repository URL. With `--repo` the helper requires that repository to be the
+only literal HTTP(S) URL. Without `--repo` a pre-rendered template supplies
+its own destination. Review all prose and link targets manually.
+
 ## Maintain the installation
 
 Decide by maintenance context, even when there is only one skill.
@@ -61,11 +75,11 @@ The markers delimit the block. They do not run checks.
   the distributed skill. Do not bundle authoring tools or fetch templates
   at runtime.
 - **Maintained repository** — inspect its validation and release jobs.
-  For an installation or update, wire a read-only audit into existing CI
-  even for a single skill. Reuse an equivalent check if present. For an
-  audit-only request, report missing enforcement without editing files.
-  If there is no CI or workflow edits are out of scope, document the local
-  check and report that automatic enforcement is absent.
+  Report any missing enforcement and the local audit command. Add a
+  read-only check only when CI changes are in scope. Reuse an equivalent
+  check if present.
+
+### CI setup when requested
 
 Reuse the repository's generator or validator if it checks the entire
 footer and destination. Otherwise check for path collisions, copy the
@@ -74,6 +88,7 @@ distributed skill, retain its license and render a local template from
 the trusted source. Never use the target footer as its own reference.
 
 ```sh
+mkdir -p .github/templates
 python3 "$TOOL" template --repo "$REPO" > .github/templates/feedback.md
 ```
 
@@ -93,6 +108,8 @@ Document the matching install and audit commands in the authoring guide.
 In a temporary copy, test a valid block, a missing block, altered consent
 language and a redirected destination. Confirm the audit leaves files
 unchanged. Report embedded coverage and CI enforcement separately.
+
+### Updates and removal
 
 For updates, save a reviewed copy of the **old rendered template** without
 markers before editing the source. Preview `update` with `--previous OLD`
