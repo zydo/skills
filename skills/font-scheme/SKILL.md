@@ -2,7 +2,7 @@
 name: font-scheme
 description: Choose and pair open-source typefaces, design a type scale, verify font licensing and loading, or create a type specimen for web, print, apps or slides. Use when typography is a requested deliverable. Skip incidental styling in general UI or layout work.
 metadata:
-  version: "0.1.1"
+  version: "0.1.2"
 ---
 
 # Open-source font scheme

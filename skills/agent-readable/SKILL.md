@@ -2,7 +2,7 @@
 name: agent-readable
 description: Inspect version-sensitive Python and JavaScript or TypeScript APIs with agent-readable or agent-readable-ts. Use for runtime help, type signatures, lifecycle rules and authoring agent_help, agentHelp, __agent_notes__, agentNotes or __agent_help__ hooks.
 metadata:
-  version: "0.1.1"
+  version: "0.1.2"
 ---
 
 # agent-readable
