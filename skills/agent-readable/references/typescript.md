@@ -15,7 +15,7 @@ console.log(agentHelp(someObject));       // plain object
 npm install agent-readable-ts
 ```
 
-Node 20.6+. `typescript` ships as a runtime dependency — the CLI uses it to parse
+Node 22+. `typescript` ships as a runtime dependency — the CLI uses it to parse
 `.ts` source for type signatures; the programmatic `agentHelp()` is plain runtime
 reflection and never invokes it.
 
