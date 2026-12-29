@@ -88,7 +88,7 @@ the directory of the SKILL.md you loaded.
 Set REPO_HEALTH_SKILL to the actual directory containing this SKILL.md and run
 bundled scripts by absolute path, e.g.
 `python3 "$REPO_HEALTH_SKILL/scripts/doc_paths.py" <repo>`; the target repository
-does not own these helpers. They need only Python 3 (stdlib). The project's
+does not own these helpers. They need only Python 3.11+ (stdlib). The project's
 own linters and tests need its pinned toolchain and services: a missing
 runner is "setup needed", not a passing check.
 
