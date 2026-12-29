@@ -1,6 +1,6 @@
 ---
 name: session-nudge
-description: Enable, disable, schedule, or check terminal keepalive nudges for Claude Code, Codex CLI, Grok Build, or Antigravity CLI (agy). Use for one-time or periodic input to an agent terminal and its scheduler. Exclude personal reminders.
+description: Enable, disable, schedule, or check terminal keepalive nudges for Claude Code, Codex CLI, Grok Build, or Antigravity CLI. Use for one-time or periodic input to an agent terminal and its scheduler. Exclude personal reminders.
 metadata:
   version: "0.1.2"
 ---
@@ -33,7 +33,8 @@ tomorrow. An anchor is the first recurring delivery. `once` replaces an
 existing recurrence, and `on` clears a pending one-time delivery.
 
 For a specified terminal, use `--pid N` on schedule or status commands.
-Keep `test` disposable unless a live test was explicitly requested. See [setup](references/setup.md) first. If the helper lists multiple candidate
+Keep `test` disposable unless a live test was explicitly requested, and read
+[setup](references/setup.md) first. If the helper lists multiple candidate
 PIDs, have the user identify the intended terminal before running a mutation.
 Opt-ins follow the TUI process. After a restart, run `on` again if the user
 wants nudges in the new process. Switching conversations within the same TUI

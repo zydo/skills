@@ -4,7 +4,7 @@ Keep long-running coding-agent sessions from idling. A background job from the
 OS scheduler types a "continue working" nudge into the terminals of the
 sessions you opt in, at the pace you set for each one.
 
-The operational instructions for AI agents live in [SKILL.md](SKILL.md).
+Agent instructions live in [SKILL.md](SKILL.md).
 
 ## Install
 
@@ -20,7 +20,7 @@ gh skill install zydo/skills session-nudge
 
 ## Supported
 
-- **Agents:** Claude Code, Codex CLI, Grok Build and Antigravity CLI (agy).
+- **Agents:** Claude Code, Codex CLI, Grok Build and Antigravity CLI.
 - **Operating systems and schedulers:**
   - macOS: launchd;
   - Linux: a systemd user timer, or cron;
@@ -46,9 +46,7 @@ Talk to the agent in plain language. For example:
 - "test that it works"
 
 A one-time nudge replaces any recurring schedule for the same session.
-Opt-ins follow the PID, start time and terminal. Re-enable old records
-that lack a start time after an upgrade. After the agent restarts, turn it on again
-for the new session.
+Opt-ins follow the process, so turn it on again after restarting the agent.
 
 ## How it works
 
@@ -58,9 +56,10 @@ one-time moment. An explicit start time takes effect on the first tick at
 or after that time. Changing the interval before the first nudge preserves
 the requested start.
 
-A bare invocation or status check is read-only. The first opt-in installs the job. It also asks about any missing prerequisite,
-such as a macOS Automation permission, Linux lingering or Windows elevation.
-A `test` then checks delivery end to end in a throwaway terminal.
+A status check changes nothing. The first opt-in installs the job and asks
+about any missing prerequisite, such as a macOS Automation permission, Linux
+lingering or Windows elevation. A `test` checks delivery end to end in a
+throwaway terminal.
 
 State and the delivery log live in `~/.local/state/session-nudge/`. On
 Windows they live in `%LOCALAPPDATA%\session-nudge\`, and
