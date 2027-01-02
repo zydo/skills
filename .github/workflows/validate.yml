@@ -1,5 +1,26 @@
 name: Validate
-on: [push, pull_request]
+on:
+  push:
+    # A license-only change does not affect catalog or release validation.
+    paths-ignore:
+      - "LICENSE"
+      - "**/LICENSE"
+      - "LICENSE.*"
+      - "**/LICENSE.*"
+      - "LICENSE-*"
+      - "**/LICENSE-*"
+      - "LICENSES/**"
+      - "**/LICENSES/**"
+  pull_request:
+    paths-ignore:
+      - "LICENSE"
+      - "**/LICENSE"
+      - "LICENSE.*"
+      - "**/LICENSE.*"
+      - "LICENSE-*"
+      - "**/LICENSE-*"
+      - "LICENSES/**"
+      - "**/LICENSES/**"
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
